@@ -1121,17 +1121,17 @@ export function HeroDotMorph() {
         maxSphereDotR
       );
 
-      // Compute per-letter crisp text reveal alphas (each letter turns into crisp text right as it lands)
+      // Reveal crisp solid typography only AFTER all particles of that letter have landed (p >= localEnd)
       for (let li = 0; li < phrase1.letters.length; li++) {
         if (p < STAGE.P1_START) {
           p1Crisp[li] = 0;
           continue;
         }
         const localEnd = STAGE.P1_START + phrase1.letters[li].endNorm * p1Span;
-        const fadeIn = clamp((p - (localEnd - 0.014)) / 0.024);
+        const fadeIn = clamp((p - localEnd) / 0.014);
         const fadeOut =
           p >= STAGE.GATHER_START
-            ? 1 - clamp((p - STAGE.GATHER_START) / 0.035)
+            ? 1 - clamp((p - STAGE.GATHER_START) / 0.018)
             : 1;
         p1Crisp[li] = Math.min(fadeIn, fadeOut);
       }
@@ -1142,7 +1142,7 @@ export function HeroDotMorph() {
           continue;
         }
         const localEnd = STAGE.P2_START + phrase2.letters[li].endNorm * p2Span;
-        p2Crisp[li] = clamp((p - (localEnd - 0.014)) / 0.024);
+        p2Crisp[li] = clamp((p - localEnd) / 0.014);
       }
 
       // Dot starts in #B5D83D green and transitions smoothly to dark #171D1A ink as it zooms into the 3D sphere
@@ -1278,15 +1278,18 @@ export function HeroDotMorph() {
         if (!visible) continue;
 
         const isAccentTarget = isSecondPhase ? a2[i] === 1 : a1[i] === 1;
-        // Travelling particles and landed accent full-stop particles use #B5D83D (pass 3); sphere particles shade in #171D1A ink
+        // Travelling particles and landed accent full-stop particles use #B5D83D (pass 3);
+        // landed letter particles use crisp foreground ink (pass 2) while sphere particles shade by depth
         const targetPass =
           isTravelling || (hasLanded && isAccentTarget)
             ? 3
-            : rz < -0.15
-              ? 0
-              : rz < 0.35
-                ? 1
-                : 2;
+            : hasLanded
+              ? 2
+              : rz < -0.15
+                ? 0
+                : rz < 0.35
+                  ? 1
+                  : 2;
 
         const k = bLen[targetPass]++;
         bx[targetPass][k] = x;
