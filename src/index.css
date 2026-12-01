@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+@theme {
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-ink: #171D1A;
+  --color-paper: #F2F3EC;
+  --color-accent: #B5D83D;
+  --color-muted: #5C6560;
+}
+
+:root {
+  --bg-paper: #f2f3ec;
+  --bg-obsidian: #171d1a;
+  --ink-primary: #171d1a;
+  --ink-muted: #5c6560;
+  --accent: #b5d83d;
+  color-scheme: light;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  scroll-behavior: auto;
+  scrollbar-gutter: stable;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-label {
+  font-family: var(--font-mono);
+}
+
+/* Subtle editorial grid texture used sparingly */
+.editorial-grid {
+  background-image:
+    linear-gradient(to right, rgba(23, 29, 26, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 29, 26, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.editorial-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(242, 243, 236, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 243, 236, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@keyframes pulseDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.28);
+    opacity: 0.72;
+  }
+}
+
+.dot-breathe {
+  animation: pulseDot 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Text selection */
+::selection { background: #B5D83D; color: #171D1A; }
+
+/* Focus ring */
+*:focus-visible { outline: 2px solid #B5D83D; outline-offset: 3px; border-radius: 4px; }
+
+/* Gradient text utility */
+.text-gradient-cobalt {
+  background: linear-gradient(135deg, #B5D83D 0%, #F2F3EC 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Shimmer keyframe for premium card hovers */
+@keyframes shimmerSlide {
+  from { transform: translateX(-100%) skewX(-12deg); }
+  to   { transform: translateX(200%) skewX(-12deg); }
+}
+.shimmer-on-hover:hover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  animation: shimmerSlide 0.65s ease forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot-breathe {
+    animation: none;
+  }
+
+  .shimmer-on-hover:hover::after {
+    animation: none;
+    display: none;
+  }
+}
