@@ -214,7 +214,7 @@ export function ProjectDetailModal({
 
         <div
           data-lenis-prevent
-          className="overflow-y-auto overscroll-contain px-6 pb-8 pt-3 sm:p-10"
+          className="no-scrollbar overflow-y-auto overscroll-contain px-6 pb-8 pt-3 sm:p-10"
         >
         {/* Top Bar */}
         <div className="flex items-start justify-between gap-4 border-b border-[#0C2B22]/12 pb-6">

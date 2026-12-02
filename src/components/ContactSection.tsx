@@ -439,7 +439,7 @@ export function ContactSection() {
           <p>
             © {CURRENT_YEAR} {PORTFOLIO_PROFILE.name}
           </p>
-          <p className="hidden sm:block">Automation &amp; Creative Systems</p>
+          <p className="hidden sm:block">AI Automation &amp; Creative Systems</p>
           <button
             type="button"
             data-magnetic="0.3"

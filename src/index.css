@@ -132,6 +132,15 @@ html.has-custom-cursor :is(input, textarea, select, [contenteditable="true"]) {
   -webkit-text-stroke: 1.5px var(--outline-color, #0C2B22);
 }
 
+/* Hide native scrollbar UI while keeping scroll containers scrollable */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* SplitText word masks (useSplitReveal): extend the clip box so descenders on
    tight-leading headlines aren't cut, without changing the line box */
 .split-word-mask {
