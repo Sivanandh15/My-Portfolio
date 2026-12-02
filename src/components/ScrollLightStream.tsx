@@ -15,6 +15,7 @@ interface DarkBand {
 interface StreamBounds {
   docW: number;
   startY: number;
+  heroPinEnd: number;
   /** Where the scroll-paced "drawing" of the stream lands (just inside the contact section) */
   flowEndY: number;
   /** Where the strands actually end: past the footer, below the bottom of the page */
@@ -94,9 +95,11 @@ void main() {
   float seed2 = aStrand.z;
   float seed3 = aStrand.w;
 
+  float isMobile = uViewport.x < 640.0 ? 1.0 : 0.0;
+  float headSpread = smoothstep(0.0, 0.03, uMasterP);
   float mass = 0.65 + seed2 * 0.72;
-  float lag = uScrollVel * (mass - 0.85) * 0.04;
-  float strandHeadT = clamp(uMasterP - lag + (seed1 - 0.5) * 0.032, 0.0, 1.04);
+  float lag = uScrollVel * (mass - 0.85) * 0.04 * headSpread;
+  float strandHeadT = clamp(uMasterP - lag + (seed1 - 0.5) * 0.032 * headSpread, 0.0, 1.04);
 
   float spanPx = max(400.0, uStreamSpan.y - uStreamSpan.x);
   float packetPx = mix(420.0, 960.0, seed3) * (1.0 + uSpeedEnergy * 0.85);
@@ -112,7 +115,7 @@ void main() {
     sliceMax = uVisRangeT.y;
   }
 
-  if (sliceMax <= sliceMin + 0.0001 || strandHeadT <= 0.002) {
+  if ((isMobile > 0.5 && aStrand.x > 0.56) || (uReducedMotion < 0.5 && uMasterP <= 0.0005) || sliceMax <= sliceMin + 0.0001 || strandHeadT <= 0.002) {
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
     vAlpha = 0.0;
     vWorldY = 0.0;
@@ -129,16 +132,16 @@ void main() {
 
   float centerX = uViewport.x * 0.5;
   float baseAmp = min(uViewport.x * 0.37, 460.0);
-  float isMobile = uViewport.x < 640.0 ? 1.0 : 0.0;
 
   float tWarp = pow(clamp(t, 0.0, 1.0), 0.86);
   float envArg = tWarp * 3.14159265;
   float envelope = sin(envArg);
-  float dEnvDt = cos(envArg) * 3.14159265 * 0.86 * pow(max(0.001, t), -0.14);
+  float dEnvDt = cos(envArg) * 3.14159265 * 0.86 * pow(max(0.02, t), -0.14);
 
   float gaussianSpread = (seed1 + seed2 + seed3 - 1.5) * 1.4;
   float stray = seed3 > 0.9 ? (seed1 - 0.5) * 2.1 : 0.0;
-  float bundleSpread = (gaussianSpread + stray) * mix(74.0, 32.0, isMobile);
+  float bundleSpread = (gaussianSpread + stray) * mix(74.0, 44.0, isMobile);
+  float spreadEnv = mix(0.42, 1.0, envelope);
 
   float waveShift = (seed1 - 0.5) * 1.15;
   float freqScale = 0.88 + seed2 * 0.26;
@@ -159,7 +162,7 @@ void main() {
   // Analytical screen-space derivative dx/dt for single-eval normal calculation
   float dWaveDt =
     (c1 * 16.336 * freqScale * amp1 - s2 * 36.442 * freqScale * amp2) * envelope +
-    (s1 * amp1 + c2 * amp2 + bundleSpread) * dEnvDt;
+    (s1 * amp1 + c2 * amp2 + bundleSpread * 0.58) * dEnvDt;
 
   float nodeImpulse = sampleNodeWave(t) * (0.7 + 0.6 * seed2) * envelope;
   float flutter =
@@ -168,7 +171,7 @@ void main() {
     (1.0 + uSpeedEnergy * 0.8) *
     (1.0 - uReducedMotion);
 
-  float wx = centerX + primaryWave + secondaryRipple + bundleSpread * envelope + nodeImpulse + flutter;
+  float wx = centerX + primaryWave + secondaryRipple + bundleSpread * spreadEnv + nodeImpulse + flutter;
   float slopeX = dWaveDt; // d(screen x)/dt, so the ribbon's width follows the bent strand
 
   if (uPointerActive > 0.01 && uReducedMotion < 0.5) {
@@ -207,10 +210,10 @@ void main() {
   vec2 normal = vec2(-tangent.y, tangent.x);
 
   float isHeroFilament = step(0.92, seed3);
-  float halfWidth = mix(1.05, 1.85, seed2) + isHeroFilament * 0.75;
+  float halfWidth = (mix(1.05, 1.85, seed2) + isHeroFilament * 0.75) * mix(1.0, 0.78, isMobile);
   vec2 finalScreen = vec2(wx, sy) + normal * (side * halfWidth);
 
-  float baseAlpha = mix(0.13, 0.31, seed1 * seed2) + isHeroFilament * 0.45;
+  float baseAlpha = (mix(0.13, 0.31, seed1 * seed2) + isHeroFilament * 0.45) * mix(1.0, 0.76, isMobile);
   float persistAlpha = baseAlpha * 0.25;
 
   float alpha = persistAlpha;
@@ -221,6 +224,12 @@ void main() {
     float packetAlpha = baseAlpha * tailRamp * (1.0 + uSpeedEnergy * 0.45) * (0.78 + 0.22 * headFade);
     alpha = max(persistAlpha, packetAlpha);
   }
+
+  // Fade filaments in smoothly at the start instead of a blunt horizontal cutoff
+  float entrySpanT = clamp(260.0 / spanPx, 0.015, 0.085);
+  float strandEntryStart = seed1 * entrySpanT * 0.45;
+  float entryFade = smoothstep(strandEntryStart, strandEntryStart + entrySpanT, t);
+  alpha *= entryFade;
 
   // Past the contact section the head has already run off the page, so keep that last stretch lit:
   // the strands read as flowing on through the footer rather than fading to a ghost
@@ -457,8 +466,8 @@ export function ScrollLightStream({ containerRef }: ScrollLightStreamProps) {
     };
 
     const resizeCanvas = () => {
-      viewW = window.innerWidth;
-      viewH = window.innerHeight;
+      viewW = cv.clientWidth || window.innerWidth;
+      viewH = cv.clientHeight || window.innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       cv.width = Math.max(1, Math.round(viewW * dpr));
       cv.height = Math.max(1, Math.round(viewH * dpr));
@@ -475,6 +484,17 @@ export function ScrollLightStream({ containerRef }: ScrollLightStreamProps) {
       const heroBottom = heroEl
         ? heroEl.getBoundingClientRect().bottom - containerRect.top
         : viewH;
+      const heroStageEl =
+        heroEl?.querySelector('.pin-spacer > *') ?? heroEl?.firstElementChild;
+      const heroStageH = heroStageEl
+        ? heroStageEl.getBoundingClientRect().height
+        : viewH;
+      const heroPinEnd = Math.max(0, heroBottom - heroStageH);
+
+      const aboutEl = document.getElementById('about');
+      const aboutTop = aboutEl
+        ? aboutEl.getBoundingClientRect().top - containerRect.top
+        : heroBottom;
 
       const anchors: number[] = [];
       for (const id of TARGET_SECTION_IDS) {
@@ -495,7 +515,7 @@ export function ScrollLightStream({ containerRef }: ScrollLightStreamProps) {
         });
       }
 
-      const startY = Math.max(120, heroBottom - 160);
+      const startY = Math.max(120, aboutTop - 48);
       const flowEndY = anchors[anchors.length - 1] + 100;
       // Carry the strands through the footer and off the bottom of the page, so the stream flows away
       // instead of pinching shut at the top of the contact section
@@ -505,7 +525,7 @@ export function ScrollLightStream({ containerRef }: ScrollLightStreamProps) {
         0,
         document.documentElement.scrollHeight - window.innerHeight
       );
-      boundsRef.current = { docW, startY, flowEndY, endY, maxScroll, darkBands };
+      boundsRef.current = { docW, startY, heroPinEnd, flowEndY, endY, maxScroll, darkBands };
 
       darkPacked.fill(0);
       for (let i = 0; i < Math.min(3, darkBands.length); i++) {
@@ -524,7 +544,7 @@ export function ScrollLightStream({ containerRef }: ScrollLightStreamProps) {
     // over the last stretch of scroll it runs on through the footer and out past the bottom of the page
     const computeScrollTarget = (b: StreamBounds, scrollY: number) => {
       const span = Math.max(400, b.endY - b.startY);
-      const trigStart = Math.max(0, b.startY - viewH * 0.78);
+      const trigStart = Math.max(b.heroPinEnd, b.startY - viewH * 0.8);
       const kneeScroll = Math.max(
         trigStart + 300,
         Math.min(b.flowEndY - viewH * 0.28, b.maxScroll - 160)
@@ -704,8 +724,15 @@ export function ScrollLightStream({ containerRef }: ScrollLightStreamProps) {
       masterP = computeScrollTarget(boundsRef.current, getScrollY());
     }
 
-    const ro = new ResizeObserver(scheduleBounds);
+    const ro = new ResizeObserver(() => {
+      if (cv.clientWidth !== viewW || cv.clientHeight !== viewH) {
+        resizeCanvas();
+        hasClearedEmpty = false;
+      }
+      scheduleBounds();
+    });
     ro.observe(container);
+    ro.observe(cv);
     ScrollTrigger.addEventListener('refresh', scheduleBounds);
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
