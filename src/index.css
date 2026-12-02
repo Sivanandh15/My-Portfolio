@@ -5,18 +5,26 @@
   --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-ink: #171D1A;
-  --color-paper: #F2F3EC;
-  --color-accent: #B5D83D;
-  --color-muted: #5C6560;
+  /* Palette: forest #0C2B22 · sage #3C554E · black #000000 · cream #F9F7F2 */
+  --color-ink: #0C2B22;
+  --color-paper: #F9F7F2;
+  --color-accent: #3C554E;
+  --color-muted: #3C554E;
+  --color-void: #000000;
+  /* Derived dark surfaces (blends of the palette, used inside dark sections) */
+  --color-forest-raised: #1A382F; /* 70% forest + 30% sage */
+  --color-forest-deep: #071A14;   /* 60% forest + 40% black */
 }
 
 :root {
-  --bg-paper: #f2f3ec;
-  --bg-obsidian: #171d1a;
-  --ink-primary: #171d1a;
-  --ink-muted: #5c6560;
-  --accent: #b5d83d;
+  --bg-paper: #F9F7F2;
+  --bg-obsidian: #0C2B22;
+  --bg-void: #000000;
+  --ink-primary: #0C2B22;
+  --ink-muted: #3C554E;
+  /* Accent flips with the surface: sage on cream, cream on forest/black */
+  --accent: #3C554E;
+  --accent-on-dark: #F9F7F2;
   color-scheme: light;
 }
 
@@ -50,15 +58,15 @@ body {
 /* Subtle editorial grid texture used sparingly */
 .editorial-grid {
   background-image:
-    linear-gradient(to right, rgba(23, 29, 26, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(23, 29, 26, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(12, 43, 34, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(12, 43, 34, 0.05) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
 .editorial-grid-dark {
   background-image:
-    linear-gradient(to right, rgba(242, 243, 236, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(242, 243, 236, 0.06) 1px, transparent 1px);
+    linear-gradient(to right, rgba(249, 247, 242, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(249, 247, 242, 0.06) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
@@ -78,14 +86,18 @@ body {
 }
 
 /* Text selection */
-::selection { background: #B5D83D; color: #171D1A; }
+::selection { background: #3C554E; color: #F9F7F2; }
+#hero::selection, #hero ::selection,
+#work::selection, #work ::selection,
+#contact::selection, #contact ::selection { background: #F9F7F2; color: #0C2B22; }
 
-/* Focus ring */
-*:focus-visible { outline: 2px solid #B5D83D; outline-offset: 3px; border-radius: 4px; }
+/* Focus ring (sage on cream sections, cream on dark sections) */
+*:focus-visible { outline: 2px solid #3C554E; outline-offset: 3px; border-radius: 4px; }
+#hero :focus-visible, #work :focus-visible, #contact :focus-visible { outline-color: #F9F7F2; }
 
 /* Gradient text utility */
 .text-gradient-cobalt {
-  background: linear-gradient(135deg, #B5D83D 0%, #F2F3EC 100%);
+  background: linear-gradient(135deg, #3C554E 0%, #F9F7F2 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -100,9 +112,31 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  background: linear-gradient(90deg, transparent, rgba(249,247,242,0.08), transparent);
   animation: shimmerSlide 0.65s ease forwards;
   pointer-events: none;
+}
+
+/* Custom cursor (InteractionLayer adds the class only for a real mouse, after the first move) */
+html.has-custom-cursor,
+html.has-custom-cursor * {
+  cursor: none !important;
+}
+html.has-custom-cursor :is(input, textarea, select, [contenteditable="true"]) {
+  cursor: text !important;
+}
+
+/* Outlined display type used by the velocity marquee */
+.text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--outline-color, #0C2B22);
+}
+
+/* SplitText word masks (useSplitReveal): extend the clip box so descenders on
+   tight-leading headlines aren't cut, without changing the line box */
+.split-word-mask {
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
 }
 
 @media (prefers-reduced-motion: reduce) {

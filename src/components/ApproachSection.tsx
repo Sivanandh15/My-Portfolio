@@ -580,7 +580,7 @@ export function ApproachSection() {
     <section
       id="automation"
       ref={sectionRef}
-      className="relative overflow-x-clip bg-[#F2F3EC] px-6 py-24 text-[#171D1A] sm:px-10 sm:py-32"
+      className="relative overflow-x-clip bg-[#F9F7F2] px-6 py-24 text-[#0C2B22] sm:px-10 sm:py-32"
     >
       <div
         ref={bgGridRef}
@@ -596,22 +596,22 @@ export function ApproachSection() {
 
       <div className="relative z-10 mx-auto max-w-6xl">
         {/* Header */}
-        <div className="border-t border-[#171D1A]/12 pt-12">
+        <div className="border-t border-[#0C2B22]/12 pt-12">
           <div data-reveal className="mb-4 flex items-center gap-2.5">
-            <span className="h-2 w-2 rounded-full bg-[#B5D83D] ring-1 ring-[#171D1A]/20" />
-            <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#171D1A]/65">
+            <span className="h-2 w-2 rounded-full bg-[#3C554E] ring-1 ring-[#0C2B22]/20" />
+            <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#0C2B22]/65">
               04 / My Approach
             </span>
           </div>
 
           <h2
             ref={titleRef}
-            className="max-w-4xl font-display text-[clamp(2rem,4.8vw,3.9rem)] font-bold leading-[1.04] tracking-[-0.035em] text-[#171D1A]"
+            className="max-w-4xl font-display text-[clamp(2rem,4.8vw,3.9rem)] font-bold leading-[1.04] tracking-[-0.035em] text-[#0C2B22]"
           >
             How I work
             <span
               aria-hidden="true"
-              className="ml-[0.08em] inline-block h-[0.18em] w-[0.18em] rounded-full bg-[#B5D83D] align-baseline"
+              className="ml-[0.08em] inline-block h-[0.18em] w-[0.18em] rounded-full bg-[#3C554E] align-baseline"
             />
             <span className="sr-only">.</span>
           </h2>
@@ -632,13 +632,13 @@ export function ApproachSection() {
                 <path
                   d={`M 240 ${y} C 385 ${y}, 420 220, 495 220`}
                   fill="none"
-                  stroke="rgba(23,29,26,0.08)"
+                  stroke="rgba(12,43,34,0.08)"
                   strokeWidth="1.5"
                 />
                 <path
                   d={`M 505 220 C 580 220, 615 ${y}, 760 ${y}`}
                   fill="none"
-                  stroke="rgba(181,216,61,0.28)"
+                  stroke="rgba(60,85,78,0.28)"
                   strokeWidth="2"
                 />
 
@@ -648,7 +648,7 @@ export function ApproachSection() {
                   d={`M 240 ${y} C 385 ${y}, 420 220, 495 220`}
                   fill="none"
                   stroke={
-                    hoveredRow === idx ? '#171D1A' : 'rgba(23,29,26,0.28)'
+                    hoveredRow === idx ? '#0C2B22' : 'rgba(12,43,34,0.28)'
                   }
                   strokeWidth={hoveredRow === idx ? '2' : '1.5'}
                   className="transition-colors duration-300"
@@ -659,7 +659,7 @@ export function ApproachSection() {
                   data-approach-right={idx}
                   d={`M 505 220 C 580 220, 615 ${y}, 760 ${y}`}
                   fill="none"
-                  stroke="#B5D83D"
+                  stroke="#3C554E"
                   strokeWidth={hoveredRow === idx ? '3' : '2.2'}
                   strokeOpacity={
                     hoveredRow === null
@@ -673,16 +673,16 @@ export function ApproachSection() {
 
                 {/* Scroll-scrubbed traveling orb */}
                 <g data-approach-orb opacity="0">
-                  <circle r="6" fill="rgba(181,216,61,0.35)" />
-                  <circle r="2.8" fill="#171D1A" />
+                  <circle r="6" fill="rgba(60,85,78,0.35)" />
+                  <circle r="2.8" fill="#0C2B22" />
                 </g>
               </g>
             ))}
 
             {/* Hover-triggered signal orb */}
             <g data-hover-orb opacity="0">
-              <circle r="8" fill="rgba(181,216,61,0.4)" />
-              <circle r="3.6" fill="#171D1A" />
+              <circle r="8" fill="rgba(60,85,78,0.4)" />
+              <circle r="3.6" fill="#0C2B22" />
             </g>
           </svg>
 
@@ -693,24 +693,24 @@ export function ApproachSection() {
           >
             <div
               ref={hubRef}
-              className={`relative flex h-16 w-16 items-center justify-center rounded-full border bg-[#171D1A] shadow-xl transition-[border-color,box-shadow] duration-300 ${
+              className={`relative flex h-16 w-16 items-center justify-center rounded-full border bg-[#0C2B22] shadow-xl transition-[border-color,box-shadow] duration-300 ${
                 hoveredRow !== null
-                  ? 'scale-105 border-[#B5D83D] shadow-[#B5D83D]/25'
-                  : 'border-[#B5D83D]/55 shadow-[#171D1A]/15'
+                  ? 'scale-105 border-[#3C554E] shadow-[#3C554E]/25'
+                  : 'border-[#3C554E]/55 shadow-[#0C2B22]/15'
               }`}
             >
               <div
                 ref={orbitRef}
-                className="pointer-events-none absolute -inset-2 rounded-full border border-dashed border-[#171D1A]/35"
+                className="pointer-events-none absolute -inset-2 rounded-full border border-dashed border-[#0C2B22]/35"
               />
-              <div className="h-4 w-4 rounded-full bg-[#B5D83D] dot-breathe" />
-              <span className="absolute left-1/2 top-full mt-2.5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#171D1A]/15 bg-[#171D1A] px-2.5 py-0.5 font-mono-label text-[9px] uppercase tracking-[0.2em] text-[#F2F3EC] shadow-xs">
+              <div className="h-4 w-4 rounded-full bg-[#F9F7F2] dot-breathe" />
+              <span className="absolute left-1/2 top-full mt-2.5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0C2B22]/15 bg-[#0C2B22] px-2.5 py-0.5 font-mono-label text-[9px] uppercase tracking-[0.2em] text-[#F9F7F2] shadow-xs">
                 <span>System</span>
-                <span className="text-[#F2F3EC]/35">·</span>
+                <span className="text-[#F9F7F2]/35">·</span>
                 <span
                   ref={hubCounterRef}
                   data-hub-counter
-                  className="font-semibold tabular-nums text-[#B5D83D]"
+                  className="font-semibold tabular-nums text-[#F9F7F2]"
                 >
                   01
                 </span>
@@ -726,7 +726,7 @@ export function ApproachSection() {
                   key={item.id}
                   data-approach-row
                   onMouseLeave={() => setHoveredRow(null)}
-                  className="grid items-center gap-0 rounded-2xl border border-[#171D1A]/12 bg-white p-4 transition-colors sm:p-5 lg:grid-cols-[1fr_140px_1fr] lg:gap-4 lg:border-transparent lg:bg-transparent lg:p-3"
+                  className="grid items-center gap-0 rounded-2xl border border-[#0C2B22]/12 bg-[#F9F7F2] p-4 transition-colors sm:p-5 lg:grid-cols-[1fr_140px_1fr] lg:gap-4 lg:border-transparent lg:bg-transparent lg:p-3"
                 >
                   {/* Before node */}
                   <div
@@ -734,23 +734,23 @@ export function ApproachSection() {
                     data-row-index={idx}
                     onMouseEnter={() => triggerHoverSignal(idx)}
                     onClick={() => triggerHoverSignal(idx)}
-                    className={`flex cursor-pointer items-center justify-between rounded-2xl border bg-white px-5 py-4 transition-[border-color,box-shadow] duration-300 lg:max-w-[320px] lg:cursor-default ${
+                    className={`flex cursor-pointer items-center justify-between rounded-2xl border bg-[#F9F7F2] px-5 py-4 transition-[border-color,box-shadow] duration-300 lg:max-w-[320px] lg:cursor-default ${
                       isRowHovered
-                        ? 'border-[#171D1A]/40 shadow-md shadow-[#171D1A]/8'
-                        : 'border-[#171D1A]/12 shadow-xs hover:border-[#171D1A]/25'
+                        ? 'border-[#0C2B22]/40 shadow-md shadow-[#0C2B22]/8'
+                        : 'border-[#0C2B22]/12 shadow-xs hover:border-[#0C2B22]/25'
                     }`}
                   >
                     <div>
-                      <span className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#171D1A]/55">
+                      <span className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#0C2B22]/55">
                         Step {item.index}
                       </span>
-                      <p className="mt-1 font-display text-lg font-medium text-[#171D1A]">
+                      <p className="mt-1 font-display text-lg font-medium text-[#0C2B22]">
                         {item.before}
                       </p>
                     </div>
                     <span
                       className={`h-2.5 w-2.5 rounded-full transition-colors ${
-                        isRowHovered ? 'bg-[#B5D83D] ring-1 ring-[#171D1A]/30' : 'bg-[#171D1A]/20'
+                        isRowHovered ? 'bg-[#3C554E] ring-1 ring-[#0C2B22]/30' : 'bg-[#0C2B22]/20'
                       }`}
                     />
                   </div>
@@ -768,13 +768,13 @@ export function ApproachSection() {
                       <path
                         d="M 60 0 C 36 12, 84 22, 60 34"
                         fill="none"
-                        stroke="rgba(23,29,26,0.1)"
+                        stroke="rgba(12,43,34,0.1)"
                         strokeWidth="1.5"
                       />
                       <path
                         d="M 60 42 C 36 54, 84 64, 60 76"
                         fill="none"
-                        stroke="rgba(181,216,61,0.3)"
+                        stroke="rgba(60,85,78,0.3)"
                         strokeWidth="2"
                       />
 
@@ -784,7 +784,7 @@ export function ApproachSection() {
                         d="M 60 0 C 36 12, 84 22, 60 34"
                         fill="none"
                         stroke={
-                          isRowHovered ? '#171D1A' : 'rgba(23,29,26,0.3)'
+                          isRowHovered ? '#0C2B22' : 'rgba(12,43,34,0.3)'
                         }
                         strokeWidth={isRowHovered ? '2' : '1.5'}
                         className="transition-colors duration-300"
@@ -795,7 +795,7 @@ export function ApproachSection() {
                         data-approach-mobile-right={idx}
                         d="M 60 42 C 36 54, 84 64, 60 76"
                         fill="none"
-                        stroke="#B5D83D"
+                        stroke="#3C554E"
                         strokeWidth={isRowHovered ? '2.8' : '2.2'}
                         strokeOpacity={isRowHovered ? '1' : '0.88'}
                         className="transition-[stroke,stroke-width,stroke-opacity] duration-300"
@@ -803,31 +803,31 @@ export function ApproachSection() {
 
                       {/* Scroll-scrubbed traveling orb */}
                       <g data-approach-mobile-orb={idx} opacity="0">
-                        <circle r="5.5" fill="rgba(181,216,61,0.35)" />
-                        <circle r="2.6" fill="#171D1A" />
+                        <circle r="5.5" fill="rgba(60,85,78,0.35)" />
+                        <circle r="2.6" fill="#0C2B22" />
                       </g>
 
                       {/* Tap/hover-triggered signal orb */}
                       <g data-mobile-hover-orb={idx} opacity="0">
-                        <circle r="7" fill="rgba(181,216,61,0.4)" />
-                        <circle r="3.2" fill="#171D1A" />
+                        <circle r="7" fill="rgba(60,85,78,0.4)" />
+                        <circle r="3.2" fill="#0C2B22" />
                       </g>
                     </svg>
 
                     {/* Mobile Center System Hub Badge */}
                     <div
                       data-mobile-hub={idx}
-                      className={`pointer-events-none absolute left-1/2 top-1/2 z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border bg-[#171D1A] shadow-md transition-[border-color,box-shadow] duration-300 ${
+                      className={`pointer-events-none absolute left-1/2 top-1/2 z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border bg-[#0C2B22] shadow-md transition-[border-color,box-shadow] duration-300 ${
                         isRowHovered
-                          ? 'scale-110 border-[#B5D83D] shadow-[#B5D83D]/25'
-                          : 'border-[#B5D83D]/55 shadow-[#171D1A]/15'
+                          ? 'scale-110 border-[#3C554E] shadow-[#3C554E]/25'
+                          : 'border-[#3C554E]/55 shadow-[#0C2B22]/15'
                       }`}
                     >
                       <div
                         data-mobile-orbit={idx}
-                        className="pointer-events-none absolute -inset-1 rounded-full border border-dashed border-[#171D1A]/35"
+                        className="pointer-events-none absolute -inset-1 rounded-full border border-dashed border-[#0C2B22]/35"
                       />
-                      <div className="h-2.5 w-2.5 rounded-full bg-[#B5D83D] dot-breathe" />
+                      <div className="h-2.5 w-2.5 rounded-full bg-[#F9F7F2] dot-breathe" />
                     </div>
                   </div>
 
@@ -840,29 +840,29 @@ export function ApproachSection() {
                     data-row-index={idx}
                     onMouseEnter={() => triggerHoverSignal(idx)}
                     onClick={() => triggerHoverSignal(idx)}
-                    className={`relative flex cursor-pointer items-center justify-between overflow-hidden rounded-2xl border bg-[#171D1A] px-5 py-4 text-[#F2F3EC] transition-[border-color,box-shadow] duration-300 lg:ml-auto lg:w-full lg:max-w-[340px] lg:cursor-default ${
+                    className={`relative flex cursor-pointer items-center justify-between overflow-hidden rounded-2xl border bg-[#0C2B22] px-5 py-4 text-[#F9F7F2] transition-[border-color,box-shadow] duration-300 lg:ml-auto lg:w-full lg:max-w-[340px] lg:cursor-default ${
                       isRowHovered
-                        ? 'border-[#B5D83D]/70 shadow-lg shadow-[#171D1A]/20'
-                        : 'border-[#171D1A]/20 shadow-sm'
+                        ? 'border-[#3C554E]/70 shadow-lg shadow-[#0C2B22]/20'
+                        : 'border-[#0C2B22]/20 shadow-sm'
                     }`}
                   >
                     <div
                       data-outcome-bar
                       aria-hidden="true"
-                      className={`absolute inset-y-0 left-0 w-[3px] bg-[#B5D83D] transition-opacity duration-300 ${
+                      className={`absolute inset-y-0 left-0 w-[3px] bg-[#F9F7F2] transition-opacity duration-300 ${
                         isRowHovered ? 'opacity-100' : 'opacity-65'
                       }`}
                     />
                     <div>
-                      <span className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#B5D83D]">
+                      <span className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#F9F7F2]/70">
                         {item.index} · In practice
                       </span>
-                      <p className="mt-1 font-display text-lg font-semibold text-[#F2F3EC]">
+                      <p className="mt-1 font-display text-lg font-semibold text-[#F9F7F2]">
                         {item.statement}
                       </p>
                     </div>
                     <span
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full bg-[#B5D83D] transition-transform duration-300 ${
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full bg-[#F9F7F2] transition-transform duration-300 ${
                         isRowHovered ? 'scale-125' : ''
                       }`}
                     />

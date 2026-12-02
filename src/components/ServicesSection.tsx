@@ -1,11 +1,12 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Workflow, Sparkles, SlidersHorizontal } from 'lucide-react';
-import { SERVICES } from '../data/portfolioData';
+import { PROJECT_CONCEPTS, SERVICES } from '../data/portfolioData';
+import { gsap, ScrollTrigger, EASE } from '../lib/motion';
 import { useScrollReveal } from '../utils/useScrollReveal';
+import { useSplitReveal } from '../utils/useSplitReveal';
+import { VelocityMarquee } from './VelocityMarquee';
 
-gsap.registerPlugin(ScrollTrigger);
+const MARQUEE_ITEMS = PROJECT_CONCEPTS.map((p) => p.title);
 
 const SERVICE_ICONS: Record<string, typeof Workflow> = {
   'workflow-automation': Workflow,
@@ -22,17 +23,25 @@ export function ServicesSection() {
   >(new WeakMap());
 
   useScrollReveal(sectionRef);
+  useSplitReveal(titleRef);
 
   useEffect(() => {
-    const titleEl = titleRef.current;
     const gridEl = gridRef.current;
-    if (!titleEl || !gridEl) return;
+    if (!gridEl) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const cards = Array.from(
       gridEl.querySelectorAll<HTMLElement>('[data-service-card]')
     );
     const revealed = new WeakSet<HTMLElement>();
+    const hiddenPose = {
+      y: 70,
+      rotationX: -14,
+      scale: 0.95,
+      opacity: 0,
+      transformPerspective: 1200,
+      transformOrigin: '50% 0%',
+    };
 
     const animateCard = (card: HTMLElement, idx: number) => {
       if (revealed.has(card)) return;
@@ -40,58 +49,26 @@ export function ServicesSection() {
 
       gsap.to(card, {
         y: 0,
+        rotationX: 0,
+        scale: 1,
         opacity: 1,
-        duration: 0.65,
-        delay: idx * 0.08,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
+        duration: 1.1,
+        delay: (idx % 3) * 0.1,
+        ease: EASE.out,
+        // keep transform so the hover tilt never snaps when the reveal finishes
+        clearProps: 'opacity',
       });
     };
 
     const ctx = gsap.context(() => {
-      if (titleEl.getBoundingClientRect().top < window.innerHeight * 0.92) {
-        gsap.fromTo(
-          titleEl,
-          { y: 16, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.6,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-          }
-        );
-      } else {
-        gsap.set(titleEl, { y: 16, opacity: 0 });
-        ScrollTrigger.create({
-          trigger: titleEl,
-          start: 'top 90%',
-          once: true,
-          onEnter: () => {
-            gsap.to(titleEl, {
-              y: 0,
-              opacity: 1,
-              duration: 0.6,
-              ease: 'power3.out',
-              clearProps: 'transform,opacity',
-            });
-          },
-        });
-      }
-
+      gsap.set(cards, hiddenPose);
       cards.forEach((card, idx) => {
-        if (card.getBoundingClientRect().top < window.innerHeight * 0.94) {
-          gsap.set(card, { y: 20, opacity: 0 });
-          animateCard(card, idx);
-        } else {
-          gsap.set(card, { y: 28, opacity: 0 });
-          ScrollTrigger.create({
-            trigger: card,
-            start: 'top 90%',
-            once: true,
-            onEnter: () => animateCard(card, idx),
-          });
-        }
+        ScrollTrigger.create({
+          trigger: card,
+          start: 'top 92%',
+          once: true,
+          onEnter: () => animateCard(card, idx),
+        });
       });
     }, sectionRef);
 
@@ -140,7 +117,15 @@ export function ServicesSection() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const hairline = e.currentTarget.querySelector<HTMLElement>('.service-hairline');
     if (hairline) {
-      gsap.to(hairline, { scaleX: 1, duration: 0.5, ease: 'power2.out', overwrite: true });
+      gsap.to(hairline, { scaleX: 1, duration: 0.6, ease: EASE.out, overwrite: true });
+    }
+    const icon = e.currentTarget.querySelector<SVGElement>('[data-service-icon] svg');
+    if (icon) {
+      gsap.fromTo(
+        icon,
+        { rotate: -24, scale: 0.7 },
+        { rotate: 0, scale: 1, duration: 0.7, ease: EASE.pop, overwrite: true }
+      );
     }
   };
 
@@ -157,14 +142,14 @@ export function ServicesSection() {
     <section
       id="services"
       ref={sectionRef}
-      className="bg-[#F2F3EC] px-6 pb-24 pt-6 text-[#171D1A] sm:px-10 sm:pb-32"
+      className="bg-[#F9F7F2] px-6 pb-24 pt-6 text-[#0C2B22] sm:px-10 sm:pb-32"
     >
       <div className="relative z-10 mx-auto max-w-6xl">
-        <div className="mb-12 flex flex-col justify-between gap-6 border-t border-[#171D1A]/12 pt-12 md:flex-row md:items-end">
+        <div className="mb-12 flex flex-col justify-between gap-6 border-t border-[#0C2B22]/12 pt-12 md:flex-row md:items-end">
           <div>
             <div data-reveal className="mb-3 flex items-center gap-2.5">
-              <span className="h-2 w-2 rounded-full bg-[#B5D83D] ring-1 ring-[#171D1A]/20" />
-              <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#171D1A]/65">
+              <span className="h-2 w-2 rounded-full bg-[#3C554E] ring-1 ring-[#0C2B22]/20" />
+              <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#0C2B22]/65">
                 02 / What I Do
               </span>
             </div>
@@ -185,51 +170,52 @@ export function ServicesSection() {
                 key={service.id}
                 data-service-card
                 data-service-idx-num={idx}
+                data-tilt="5"
                 onPointerMove={handleCardPointerMove}
                 onPointerEnter={handleCardPointerEnter}
                 onPointerLeave={handleCardPointerLeave}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#171D1A]/12 bg-white p-8 transition-[border-color,box-shadow] duration-300 hover:border-[#171D1A]/30 hover:shadow-xl hover:shadow-[#171D1A]/[0.06]"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#0C2B22]/12 bg-[#F9F7F2] p-8 transition-[border-color,box-shadow] duration-300 hover:border-[#0C2B22]/30 hover:shadow-xl hover:shadow-[#0C2B22]/[0.06]"
               >
                 {/* Cursor spotlight */}
                 <div
                   data-service-glow
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-0 top-0 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#B5D83D]/20 opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100"
+                  className="pointer-events-none absolute left-0 top-0 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#3C554E]/20 opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100"
                 />
 
                 {/* Top hairline — GSAP controlled */}
-                <div className="service-hairline absolute inset-x-0 top-0 h-[3px] origin-left bg-[#B5D83D]" style={{ transform: 'scaleX(0)' }} />
+                <div className="service-hairline absolute inset-x-0 top-0 h-[3px] origin-left bg-[#3C554E]" style={{ transform: 'scaleX(0)' }} />
 
                 <div className="relative z-10">
                   <div className="mb-10 flex items-center justify-between">
                     <span
                       data-service-idx
-                      className="rounded-full border border-[#171D1A]/12 bg-[#F2F3EC] px-2.5 py-1 font-mono-label text-[11px] font-medium tracking-widest text-[#171D1A]/70"
+                      className="rounded-full border border-[#0C2B22]/12 bg-[#F9F7F2] px-2.5 py-1 font-mono-label text-[11px] font-medium tracking-widest text-[#0C2B22]/70"
                     >
                       {service.index}
                     </span>
                     <div
                       data-service-icon
-                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#171D1A]/12 bg-[#F2F3EC] text-[#171D1A] transition-colors duration-300 group-hover:border-[#B5D83D] group-hover:bg-[#B5D83D] group-hover:text-[#171D1A]"
+                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#0C2B22]/12 bg-[#F9F7F2] text-[#0C2B22] transition-colors duration-300 group-hover:border-[#3C554E] group-hover:bg-[#3C554E] group-hover:text-[#F9F7F2]"
                     >
                       <Icon className="h-5 w-5" />
                     </div>
                   </div>
 
-                  <h3 className="font-display text-2xl font-semibold tracking-tight text-[#171D1A]">
+                  <h3 className="font-display text-2xl font-semibold tracking-tight text-[#0C2B22]">
                     {service.title}
                   </h3>
 
-                  <p className="mt-4 text-base leading-relaxed text-[#171D1A]/75">
+                  <p className="mt-4 text-base leading-relaxed text-[#0C2B22]/75">
                     {service.description}
                   </p>
                 </div>
 
                 {service.focusTag && (
-                  <div className="relative z-10 mt-10 flex items-center justify-between border-t border-[#171D1A]/12 pt-5">
+                  <div className="relative z-10 mt-10 flex items-center justify-between border-t border-[#0C2B22]/12 pt-5">
                     <span
                       data-service-tag
-                      className="font-mono-label text-[11px] tracking-wide text-[#171D1A]/65"
+                      className="font-mono-label text-[11px] tracking-wide text-[#0C2B22]/65"
                     >
                       {service.focusTag}
                     </span>
@@ -239,6 +225,11 @@ export function ServicesSection() {
             );
           })}
         </div>
+      </div>
+
+      {/* Full-bleed velocity marquee leading into the workflows section */}
+      <div className="-mx-6 mt-20 sm:-mx-10 sm:mt-24">
+        <VelocityMarquee items={MARQUEE_ITEMS} />
       </div>
     </section>
   );

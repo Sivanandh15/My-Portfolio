@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, ArrowUpRight, Check, Copy, Mail, Send } from 'lucide-react';
 import { PORTFOLIO_PROFILE } from '../data/portfolioData';
 import { useLenisScroll } from '../hooks/useLenisScroll';
+import { gsap, EASE, hasFinePointer, prefersReducedMotion } from '../lib/motion';
 import { useScrollReveal } from '../utils/useScrollReveal';
-
-gsap.registerPlugin(ScrollTrigger);
+import { useSplitReveal } from '../utils/useSplitReveal';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -24,75 +22,94 @@ export function ContactSection() {
   const wordmarkRef = useRef<HTMLDivElement>(null);
   const wordmarkInnerRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const copyContentRef = useRef<HTMLSpanElement>(null);
 
   const [copied, setCopied] = useState(false);
-  const [draftCopied, setDraftCopied] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [composerMounted, setComposerMounted] = useState(false);
   const [taskIdea, setTaskIdea] = useState('');
   const { scrollToSection } = useLenisScroll();
 
   useScrollReveal(sectionRef, { start: 'top 96%' });
+  useSplitReveal(titleRef, { start: 'top 92%' });
 
+  // Wordmark: letters rise out of the bottom edge as the page reaches its end (scrubbed)
   useEffect(() => {
-    const section = sectionRef.current;
-    const titleEl = titleRef.current;
-    const wordmarkEl = wordmarkRef.current;
-    if (!section || !titleEl) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const outer = wordmarkRef.current;
+    const inner = wordmarkInnerRef.current;
+    if (!outer || !inner || prefersReducedMotion()) return;
 
+    const glyphs = inner.querySelectorAll<HTMLElement>('[data-wordmark-glyph]');
     const ctx = gsap.context(() => {
-      if (titleEl.getBoundingClientRect().top < window.innerHeight * 0.96) {
-        gsap.fromTo(
-          titleEl,
-          { y: 16, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.6,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-          }
-        );
-      } else {
-        gsap.set(titleEl, { y: 16, opacity: 0 });
-        ScrollTrigger.create({
-          trigger: titleEl,
-          start: 'top 94%',
-          once: true,
-          onEnter: () => {
-            gsap.to(titleEl, {
-              y: 0,
-              opacity: 1,
-              duration: 0.6,
-              ease: 'power3.out',
-              clearProps: 'transform,opacity',
-            });
+      gsap.fromTo(
+        glyphs,
+        { yPercent: 108 },
+        {
+          yPercent: 0,
+          ease: 'none',
+          stagger: 0.05,
+          scrollTrigger: {
+            trigger: outer,
+            start: 'top bottom',
+            end: 'bottom bottom',
+            scrub: 0.9,
+            invalidateOnRefresh: true,
           },
-        });
-      }
+        }
+      );
+    }, outer);
 
-      if (wordmarkEl) {
-        gsap.fromTo(
-          wordmarkEl,
-          { y: 24, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.75,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-            scrollTrigger: {
-              trigger: wordmarkEl,
-              start: 'top 98%',
-              once: true,
-            },
-          }
-        );
+    return () => ctx.revert();
+  }, []);
+
+  // Wordmark: dock-style wave that lifts the letters nearest the cursor
+  useEffect(() => {
+    const outer = wordmarkRef.current;
+    const inner = wordmarkInnerRef.current;
+    if (!outer || !inner || prefersReducedMotion() || !hasFinePointer()) return;
+
+    const glyphs = Array.from(inner.querySelectorAll<HTMLElement>('[data-wordmark-glyph]'));
+    const lifts = glyphs.map((g) =>
+      gsap.quickTo(g, 'y', { duration: 0.55, ease: 'power3.out' })
+    );
+    let centres: number[] = [];
+    let liftPx = 0;
+    let radius = 0;
+
+    const measure = () => {
+      centres = glyphs.map((g) => {
+        const r = g.getBoundingClientRect();
+        return r.left + r.width / 2;
+      });
+      const fs = parseFloat(getComputedStyle(inner).fontSize) || 200;
+      liftPx = fs * 0.11;
+      radius = fs * 0.55;
+    };
+
+    const onEnter = () => measure();
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      if (centres.length === 0) measure();
+      for (let i = 0; i < glyphs.length; i++) {
+        const d = (e.clientX - centres[i]) / radius;
+        lifts[i](-liftPx * Math.exp(-d * d));
       }
-    }, section);
+    };
+    const onLeave = () => lifts.forEach((lift) => lift(0));
+
+    outer.addEventListener('pointerenter', onEnter);
+    outer.addEventListener('pointermove', onMove);
+    outer.addEventListener('pointerleave', onLeave);
+    window.addEventListener('resize', measure);
 
     return () => {
-      ctx.revert();
+      outer.removeEventListener('pointerenter', onEnter);
+      outer.removeEventListener('pointermove', onMove);
+      outer.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('resize', measure);
+      gsap.killTweensOf(glyphs, 'y');
+      gsap.set(glyphs, { y: 0 });
     };
   }, []);
 
@@ -121,26 +138,92 @@ export function ContactSection() {
     };
   }, []);
 
+  // Composer opens by growing to its natural height, then hands focus to the textarea
+  useLayoutEffect(() => {
+    if (!composerOpen || !composerMounted) return;
+    const el = composerRef.current;
+    if (!el) return;
+    if (prefersReducedMotion()) {
+      textareaRef.current?.focus({ preventScroll: true });
+      return;
+    }
+
+    const rows = el.querySelectorAll<HTMLElement>('[data-composer-row]');
+    const tl = gsap
+      .timeline({
+        onComplete: () => textareaRef.current?.focus({ preventScroll: true }),
+      })
+      .fromTo(
+        el,
+        { height: 0, opacity: 0, marginTop: 0 },
+        {
+          height: 'auto',
+          opacity: 1,
+          marginTop: 24,
+          duration: 0.7,
+          ease: EASE.out,
+          clearProps: 'height,marginTop,opacity',
+        }
+      )
+      .fromTo(
+        rows,
+        { y: 14, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.55,
+          stagger: 0.07,
+          ease: EASE.out,
+          clearProps: 'transform,opacity',
+        },
+        0.12
+      );
+
+    return () => {
+      tl.kill();
+    };
+  }, [composerOpen, composerMounted]);
+
+  const toggleComposer = () => {
+    if (!composerOpen) {
+      setComposerMounted(true);
+      setComposerOpen(true);
+      return;
+    }
+    setComposerOpen(false);
+    const el = composerRef.current;
+    if (!el || prefersReducedMotion()) {
+      setComposerMounted(false);
+      return;
+    }
+    gsap.to(el, {
+      height: 0,
+      opacity: 0,
+      marginTop: 0,
+      duration: 0.5,
+      ease: EASE.inOut,
+      onComplete: () => setComposerMounted(false),
+    });
+  };
+
+  // Swap animation for the copy-email button content (skipped on first render)
+  const copySwapReadyRef = useRef(false);
   useEffect(() => {
-    if (!composerOpen || !composerRef.current) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
+    const el = copyContentRef.current;
+    if (!copySwapReadyRef.current) {
+      copySwapReadyRef.current = true;
+      return;
+    }
+    if (!el || prefersReducedMotion()) return;
     const tween = gsap.fromTo(
-      composerRef.current,
-      { y: -10, opacity: 0 },
-      {
-        y: 0,
-        opacity: 1,
-        duration: 0.32,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      }
+      el,
+      { yPercent: 70, opacity: 0 },
+      { yPercent: 0, opacity: 1, duration: 0.5, ease: EASE.out, clearProps: 'transform,opacity' }
     );
-
     return () => {
       tween.kill();
     };
-  }, [composerOpen]);
+  }, [copied]);
 
   const handleCopyEmail = async () => {
     try {
@@ -152,30 +235,13 @@ export function ContactSection() {
     }
   };
 
-  const emailSubject = 'Automation Inquiry';
-  const trimmedIdea = taskIdea.trim();
-  const emailBody = trimmedIdea
-    ? `Hi Sivanandh,\n\nHere is a repetitive workflow I'd like to automate:\n${trimmedIdea}\n`
-    : 'Hi Sivanandh,\n\nI would love to connect regarding an automation idea.\n';
-
   const mailtoHref = `mailto:${PORTFOLIO_PROFILE.contact.email}?subject=${encodeURIComponent(
-    emailSubject
-  )}&body=${encodeURIComponent(emailBody.replace(/\n/g, '\r\n'))}`;
-
-  const gmailComposeHref = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
-    PORTFOLIO_PROFILE.contact.email
-  )}&su=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
-
-  const handleCopyDraft = async () => {
-    const draftText = `To: ${PORTFOLIO_PROFILE.contact.email}\nSubject: ${emailSubject}\n\n${emailBody}`;
-    try {
-      await navigator.clipboard.writeText(draftText);
-      setDraftCopied(true);
-      window.setTimeout(() => setDraftCopied(false), 2000);
-    } catch {
-      window.open(gmailComposeHref, '_blank', 'noopener,noreferrer');
-    }
-  };
+    'Automation Inquiry'
+  )}&body=${encodeURIComponent(
+    taskIdea
+      ? `Hi Sivanandh,\n\nHere is a repetitive workflow I'd like to automate:\n${taskIdea}\n`
+      : 'Hi Sivanandh,\n\nI would love to connect regarding an automation idea.\n'
+  )}`;
 
   const wordmarkChars = Array.from(PORTFOLIO_PROFILE.name);
 
@@ -183,23 +249,23 @@ export function ContactSection() {
     <footer
       id="contact"
       ref={sectionRef}
-      className="relative overflow-hidden bg-[#171D1A] pb-0 pt-20 text-[#F2F3EC] sm:pt-28"
+      className="relative overflow-hidden bg-[#000000] pb-0 pt-20 text-[#F9F7F2] sm:pt-28"
     >
       <div className="relative z-10 mx-auto max-w-6xl px-6 sm:px-10">
         {/* Top Editorial Grid */}
-        <div className="grid gap-12 border-t border-[#F2F3EC]/15 pt-12 lg:grid-cols-12 lg:gap-10">
+        <div className="grid gap-12 border-t border-[#F9F7F2]/15 pt-12 lg:grid-cols-12 lg:gap-10">
           {/* Left: Headline & Actions */}
           <div className="lg:col-span-7">
             <div data-reveal className="flex items-center gap-2.5">
-              <span className="h-2 w-2 rounded-full bg-[#B5D83D]" />
-              <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#F2F3EC]/65">
+              <span className="h-2 w-2 rounded-full bg-[#F9F7F2]" />
+              <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#F9F7F2]/65">
                 06 / Contact
               </span>
             </div>
 
             <h2
               ref={titleRef}
-              className="mt-6 max-w-2xl font-display text-[clamp(2.1rem,5vw,4rem)] font-bold leading-[0.98] tracking-[-0.04em] text-[#F2F3EC]"
+              className="mt-6 max-w-2xl font-display text-[clamp(2.1rem,5vw,4rem)] font-bold leading-[0.98] tracking-[-0.04em] text-[#F9F7F2]"
             >
               {PORTFOLIO_PROFILE.contact.headline}
             </h2>
@@ -207,7 +273,7 @@ export function ContactSection() {
             <p
               data-reveal
               data-reveal-delay="0.08"
-              className="mt-5 max-w-lg text-sm leading-relaxed text-[#F2F3EC]/70 sm:text-base"
+              className="mt-5 max-w-lg text-sm leading-relaxed text-[#F9F7F2]/70 sm:text-base"
             >
               {PORTFOLIO_PROFILE.contact.subcopy}
             </p>
@@ -219,8 +285,11 @@ export function ContactSection() {
             >
               <button
                 type="button"
-                onClick={() => setComposerOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2.5 rounded-full bg-[#B5D83D] px-6 py-3.5 text-sm font-semibold text-[#171D1A] transition-colors hover:bg-[#c5e552] active:scale-[0.98]"
+                data-magnetic="0.35"
+                onClick={toggleComposer}
+                aria-expanded={composerOpen}
+                aria-controls="workflow-composer"
+                className="inline-flex items-center gap-2.5 rounded-full bg-[#F9F7F2] px-6 py-3.5 text-sm font-semibold text-[#0C2B22] transition-colors hover:bg-[#3C554E] hover:text-[#F9F7F2] active:scale-[0.98]"
               >
                 <Mail className="h-4 w-4" />
                 <span>Email me</span>
@@ -228,88 +297,73 @@ export function ContactSection() {
 
               <button
                 type="button"
+                data-magnetic="0.2"
                 onClick={handleCopyEmail}
-                className="inline-flex items-center gap-2.5 rounded-full border border-[#F2F3EC]/20 bg-transparent px-5 py-3.5 font-mono-label text-xs text-[#F2F3EC]/85 transition-colors hover:border-[#B5D83D] hover:text-[#B5D83D]"
+                className="inline-flex items-center overflow-hidden rounded-full border border-[#F9F7F2]/20 bg-transparent px-5 py-3.5 font-mono-label text-xs text-[#F9F7F2]/85 transition-colors hover:border-[#F9F7F2] hover:text-[#F9F7F2]"
               >
-                {copied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[#B5D83D]" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5 text-[#F2F3EC]/55" />
-                    <span>{PORTFOLIO_PROFILE.contact.email}</span>
-                  </>
-                )}
+                <span ref={copyContentRef} className="inline-flex items-center gap-2.5" aria-live="polite">
+                  {copied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#F9F7F2]" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-[#F9F7F2]/55" />
+                      <span>{PORTFOLIO_PROFILE.contact.email}</span>
+                    </>
+                  )}
+                </span>
               </button>
             </div>
 
-            {composerOpen && (
+            {composerMounted && (
               <div
                 ref={composerRef}
-                className="mt-6 max-w-lg rounded-2xl border border-[#F2F3EC]/15 bg-[#1E2521] p-5"
+                id="workflow-composer"
+                className="mt-6 max-w-lg overflow-hidden"
               >
-                <label
-                  htmlFor="workflow-brief"
-                  className="font-mono-label block text-[11px] uppercase tracking-[0.18em] text-[#F2F3EC]/65"
-                >
-                  Describe the repetitive workflow (optional)
-                </label>
-                <textarea
-                  id="workflow-brief"
-                  rows={3}
-                  value={taskIdea}
-                  onChange={(e) => setTaskIdea(e.target.value)}
-                  placeholder="Every week we copy incoming form rows into a report..."
-                  className="mt-3 w-full rounded-xl border border-[#F2F3EC]/15 bg-[#121714] p-3 text-sm text-[#F2F3EC] placeholder:text-[#F2F3EC]/35 focus:border-[#B5D83D] focus:outline-none"
-                />
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3 font-mono-label text-[11px] text-[#F2F3EC]/60">
+                <div className="rounded-2xl border border-[#F9F7F2]/15 bg-[#1A382F] p-5">
+                  <label
+                    data-composer-row
+                    htmlFor="workflow-brief"
+                    className="font-mono-label block text-[11px] uppercase tracking-[0.18em] text-[#F9F7F2]/65"
+                  >
+                    Describe the repetitive workflow (optional)
+                  </label>
+                  <textarea
+                    data-composer-row
+                    ref={textareaRef}
+                    id="workflow-brief"
+                    rows={3}
+                    value={taskIdea}
+                    onChange={(e) => setTaskIdea(e.target.value)}
+                    placeholder="Every week we copy incoming form rows into a report..."
+                    className="mt-3 w-full rounded-xl border border-[#F9F7F2]/15 bg-[#071A14] p-3 text-sm text-[#F9F7F2] placeholder:text-[#F9F7F2]/35 focus:border-[#F9F7F2] focus:outline-none"
+                  />
+                  <div data-composer-row className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-mono-label text-[11px] text-[#F9F7F2]/55">
+                      Opens your default mail client
+                    </span>
                     <a
                       href={mailtoHref}
-                      className="underline decoration-[#F2F3EC]/25 underline-offset-4 transition-colors hover:text-[#B5D83D] hover:decoration-[#B5D83D]"
+                      data-magnetic="0.3"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#F9F7F2] px-5 py-2.5 text-xs font-semibold text-[#0C2B22] transition-colors hover:bg-[#3C554E] hover:text-[#F9F7F2]"
                     >
-                      Use mail app
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Open Email Draft</span>
                     </a>
-                    <span aria-hidden="true" className="text-[#F2F3EC]/25">·</span>
-                    <button
-                      type="button"
-                      onClick={handleCopyDraft}
-                      className="inline-flex items-center gap-1.5 transition-colors hover:text-[#B5D83D]"
-                    >
-                      {draftCopied ? (
-                        <>
-                          <Check className="h-3 w-3 text-[#B5D83D]" />
-                          <span className="text-[#B5D83D]">Draft copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          <span>Copy draft</span>
-                        </>
-                      )}
-                    </button>
                   </div>
-                  <a
-                    href={gmailComposeHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#B5D83D] px-5 py-2.5 text-xs font-semibold text-[#171D1A] transition-colors hover:bg-[#c5e552]"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>Open Email Draft</span>
-                  </a>
                 </div>
               </div>
             )}
           </div>
 
           {/* Right: Stark Editorial Index & Links Columns */}
-          <div className="grid grid-cols-2 gap-8 border-t border-[#F2F3EC]/12 pt-8 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
+          <div className="grid grid-cols-2 gap-8 border-t border-[#F9F7F2]/12 pt-8 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
             {/* Sections Index */}
-            <div>
-              <p className="font-mono-label text-[10px] uppercase tracking-[0.22em] text-[#F2F3EC]/50">
+            <div data-reveal data-reveal-delay="0.1">
+              <p className="font-mono-label text-[10px] uppercase tracking-[0.22em] text-[#F9F7F2]/50">
                 Index
               </p>
               <ul className="mt-4 space-y-2.5">
@@ -318,12 +372,14 @@ export function ContactSection() {
                     <button
                       type="button"
                       onClick={() => scrollToSection(item.href)}
-                      className="group flex items-baseline gap-2.5 text-left text-sm text-[#F2F3EC]/80 transition-colors hover:text-[#B5D83D]"
+                      className="group flex items-baseline gap-2.5 text-left text-sm text-[#F9F7F2]/80 transition-colors hover:text-[#F9F7F2]"
                     >
-                      <span className="font-mono-label text-[10px] text-[#F2F3EC]/40 transition-colors group-hover:text-[#B5D83D]">
+                      <span className="font-mono-label text-[10px] text-[#F9F7F2]/40 transition-colors group-hover:text-[#F9F7F2]">
                         {item.index}
                       </span>
-                      <span className="font-medium tracking-tight">{item.label}</span>
+                      <span className="font-medium tracking-tight transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1">
+                        {item.label}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -331,18 +387,18 @@ export function ContactSection() {
             </div>
 
             {/* Connect Links */}
-            <div>
-              <p className="font-mono-label text-[10px] uppercase tracking-[0.22em] text-[#F2F3EC]/50">
+            <div data-reveal data-reveal-delay="0.18">
+              <p className="font-mono-label text-[10px] uppercase tracking-[0.22em] text-[#F9F7F2]/50">
                 Connect
               </p>
               <ul className="mt-4 space-y-3">
                 <li>
                   <a
                     href={`mailto:${PORTFOLIO_PROFILE.contact.email}`}
-                    className="group flex items-center justify-between gap-2 border-b border-[#F2F3EC]/10 pb-2 text-sm text-[#F2F3EC]/85 transition-colors hover:border-[#B5D83D]/50 hover:text-[#B5D83D]"
+                    className="group flex items-center justify-between gap-2 border-b border-[#F9F7F2]/10 pb-2 text-sm text-[#F9F7F2]/85 transition-colors hover:border-[#F9F7F2]/50 hover:text-[#F9F7F2]"
                   >
                     <span className="truncate font-medium">Email</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#F2F3EC]/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#B5D83D]" />
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#F9F7F2]/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#F9F7F2]" />
                   </a>
                 </li>
                 <li>
@@ -350,10 +406,10 @@ export function ContactSection() {
                     href={PORTFOLIO_PROFILE.contact.linkedinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="group flex items-center justify-between gap-2 border-b border-[#F2F3EC]/10 pb-2 text-sm text-[#F2F3EC]/85 transition-colors hover:border-[#B5D83D]/50 hover:text-[#B5D83D]"
+                    className="group flex items-center justify-between gap-2 border-b border-[#F9F7F2]/10 pb-2 text-sm text-[#F9F7F2]/85 transition-colors hover:border-[#F9F7F2]/50 hover:text-[#F9F7F2]"
                   >
                     <span className="truncate font-medium">LinkedIn</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#F2F3EC]/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#B5D83D]" />
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#F9F7F2]/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#F9F7F2]" />
                   </a>
                 </li>
                 <li>
@@ -361,17 +417,17 @@ export function ContactSection() {
                     href={PORTFOLIO_PROFILE.contact.githubUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="group flex items-center justify-between gap-2 border-b border-[#F2F3EC]/10 pb-2 text-sm text-[#F2F3EC]/85 transition-colors hover:border-[#B5D83D]/50 hover:text-[#B5D83D]"
+                    className="group flex items-center justify-between gap-2 border-b border-[#F9F7F2]/10 pb-2 text-sm text-[#F9F7F2]/85 transition-colors hover:border-[#F9F7F2]/50 hover:text-[#F9F7F2]"
                   >
                     <span className="truncate font-medium">GitHub</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#F2F3EC]/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#B5D83D]" />
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#F9F7F2]/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#F9F7F2]" />
                   </a>
                 </li>
               </ul>
-              <p className="mt-4 truncate font-mono-label text-[11px] text-[#F2F3EC]/45">
+              <p className="mt-4 truncate font-mono-label text-[11px] text-[#F9F7F2]/45">
                 {PORTFOLIO_PROFILE.contact.linkedinLabel}
               </p>
-              <p className="mt-1 truncate font-mono-label text-[11px] text-[#F2F3EC]/45">
+              <p className="mt-1 truncate font-mono-label text-[11px] text-[#F9F7F2]/45">
                 {PORTFOLIO_PROFILE.contact.githubLabel}
               </p>
             </div>
@@ -379,15 +435,16 @@ export function ContactSection() {
         </div>
 
         {/* Middle Metadata Strip */}
-        <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-y border-[#F2F3EC]/12 py-4 font-mono-label text-[11px] uppercase tracking-[0.16em] text-[#F2F3EC]/55">
+        <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-y border-[#F9F7F2]/12 py-4 font-mono-label text-[11px] uppercase tracking-[0.16em] text-[#F9F7F2]/55">
           <p>
             © {CURRENT_YEAR} {PORTFOLIO_PROFILE.name}
           </p>
           <p className="hidden sm:block">Automation &amp; Creative Systems</p>
           <button
             type="button"
+            data-magnetic="0.3"
             onClick={() => scrollToSection('#hero')}
-            className="group inline-flex items-center gap-1.5 text-[#F2F3EC]/70 transition-colors hover:text-[#B5D83D]"
+            className="group inline-flex items-center gap-1.5 text-[#F9F7F2]/70 transition-colors hover:text-[#F9F7F2]"
           >
             <span>Back to top</span>
             <ArrowUp className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5" />
@@ -403,17 +460,21 @@ export function ContactSection() {
       >
         <div
           ref={wordmarkInnerRef}
-          className="-ml-[0.025em] inline-flex translate-y-[16%] items-baseline whitespace-nowrap font-display text-[19.8vw] font-bold leading-[0.76] tracking-[-0.055em] text-[#F2F3EC]"
+          className="-ml-[0.025em] inline-flex translate-y-[16%] items-baseline whitespace-nowrap font-display text-[19.8vw] font-bold leading-[0.76] tracking-[-0.055em] text-[#F9F7F2]"
         >
           {wordmarkChars.map((char, idx) => (
             <span
               key={`${char}-${idx}`}
-              className="inline-block transition-all duration-200 hover:-translate-y-2 hover:text-[#B5D83D]"
+              data-wordmark-glyph
+              className="inline-block will-change-transform"
             >
               {char}
             </span>
           ))}
-          <span className="ml-[0.04em] inline-block h-[0.155em] w-[0.155em] shrink-0 rounded-full bg-[#B5D83D] align-baseline" />
+          <span
+            data-wordmark-glyph
+            className="ml-[0.04em] inline-block h-[0.155em] w-[0.155em] shrink-0 rounded-full bg-[#3C554E] align-baseline"
+          />
         </div>
       </div>
     </footer>

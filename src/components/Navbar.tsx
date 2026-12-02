@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { useLenisScroll } from '../hooks/useLenisScroll';
-
-gsap.registerPlugin(ScrollTrigger);
+import {
+  gsap,
+  ScrollTrigger,
+  EASE,
+  onIntroChromeReady,
+  prefersReducedMotion,
+} from '../lib/motion';
 
 interface NavbarProps {
   onNavigate: (target: string) => void;
 }
 
+// `sections` are the page sections during which a link reads as active
 const NAV_ITEMS = [
-  { label: 'About', hint: 'Overview', href: '#about' },
-  { label: 'Work', hint: 'Case studies', href: '#work' },
-  { label: 'Automation', hint: 'My approach', href: '#automation' },
-  { label: 'Contact', hint: 'Get in touch', href: '#contact' },
+  { label: 'About', hint: 'Overview', href: '#about', sections: ['about', 'services'] },
+  { label: 'Work', hint: 'Case studies', href: '#work', sections: ['work'] },
+  { label: 'Automation', hint: 'My approach', href: '#automation', sections: ['automation', 'tools'] },
+  { label: 'Contact', hint: 'Get in touch', href: '#contact', sections: ['contact'] },
 ];
 
 export function Navbar({ onNavigate }: NavbarProps) {
@@ -23,42 +27,119 @@ export function Navbar({ onNavigate }: NavbarProps) {
   const [activeSection, setActiveSection] = useState<string>('');
   const [mobileOpen, setMobileOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const linkRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const mobileListRef = useRef<HTMLUListElement>(null);
+  const menuIconRef = useRef<HTMLSpanElement>(null);
+  const mobileOpenRef = useRef(false);
+  const showNavRef = useRef<() => void>(() => {});
+  const pillPlacedRef = useRef(false);
   const { acquireScrollLock, releaseScrollLock } = useLenisScroll();
 
-  // Navbar entrance animation
+  useEffect(() => {
+    mobileOpenRef.current = mobileOpen;
+  }, [mobileOpen]);
+
+  // Entrance: hold the bar back until the hero intro hands over, then drop it in and stagger its items
+  useLayoutEffect(() => {
+    const el = navRef.current;
+    if (!el || prefersReducedMotion()) return;
+
+    const items = el.querySelectorAll<HTMLElement>('[data-nav-item]');
+    const ctx = gsap.context(() => {
+      gsap.set(el, { y: -40, opacity: 0 });
+      gsap.set(items, { y: -14, opacity: 0 });
+    });
+
+    const cancel = onIntroChromeReady(() => {
+      ctx.add(() => {
+        gsap
+          .timeline()
+          .to(el, { y: 0, opacity: 1, duration: 1.1, ease: EASE.out })
+          .to(
+            items,
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.8,
+              stagger: 0.06,
+              ease: EASE.out,
+              clearProps: 'transform,opacity',
+            },
+            0.12
+          );
+      });
+    });
+
+    return () => {
+      cancel();
+      ctx.revert();
+    };
+  }, []);
+
+  // Hide on scroll down, reveal on scroll up; plus the page progress hairline
   useEffect(() => {
     const el = navRef.current;
-    if (!el) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const progress = progressRef.current;
+    if (!el || !progress) return;
+
+    const reduced = prefersReducedMotion();
+    let hidden = false;
+    const setHidden = (next: boolean) => {
+      if (next === hidden) return;
+      hidden = next;
+      gsap.to(el, {
+        yPercent: next ? -160 : 0,
+        duration: reduced ? 0 : next ? 0.55 : 0.8,
+        ease: next ? EASE.inOut : EASE.out,
+        overwrite: 'auto',
+      });
+    };
+    showNavRef.current = () => setHidden(false);
 
     const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        start: 0,
+        end: 'max',
+        onUpdate: (self) => {
+          if (mobileOpenRef.current || self.scroll() < 140) {
+            setHidden(false);
+            return;
+          }
+          const v = self.getVelocity();
+          if (self.direction === 1 && v > 30) setHidden(true);
+          else if (self.direction === -1 && v < -60) setHidden(false);
+        },
+      });
+
       gsap.fromTo(
-        el,
-        { y: -48, opacity: 0, scale: 0.95 },
+        progress,
+        { scaleX: 0 },
         {
-          y: 0,
-          opacity: 1,
-          scale: 1,
-          duration: 0.85,
-          ease: 'power4.out',
-          delay: 0.08,
-          clearProps: 'transform,opacity',
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: { start: 0, end: 'max', scrub: reduced ? true : 0.4 },
         }
       );
-    }, navRef);
-    return () => ctx.revert();
+    });
+
+    return () => {
+      showNavRef.current = () => {};
+      ctx.revert();
+    };
   }, []);
 
   useEffect(() => {
     const darkSections = [
+      document.getElementById('hero'),
       document.getElementById('work'),
       document.getElementById('contact'),
     ].filter(Boolean) as HTMLElement[];
 
-    const navSections = NAV_ITEMS.map((item) => ({
-      href: item.href,
-      el: document.getElementById(item.href.slice(1)),
-    })).filter(
+    const navSections = NAV_ITEMS.flatMap((item) =>
+      item.sections.map((id) => ({ href: item.href, el: document.getElementById(id) }))
+    ).filter(
       (entry): entry is { href: string; el: HTMLElement } => entry.el !== null
     );
 
@@ -93,7 +174,7 @@ export function Navbar({ onNavigate }: NavbarProps) {
       const y = window.scrollY;
       setScrolled(y > 32);
 
-      // Adapt navbar contrast when positioned over dark sections (#work or #contact)
+      // Adapt navbar contrast when positioned over dark sections (#hero, #work or #contact)
       const probeNav = y + 48;
       const isOverDark = darkBounds.some(
         (b) => probeNav >= b.top && probeNav < b.bottom
@@ -136,9 +217,38 @@ export function Navbar({ onNavigate }: NavbarProps) {
     };
   }, []);
 
+  // Sliding pill behind the active desktop link
+  useEffect(() => {
+    const pill = pillRef.current;
+    if (!pill) return;
+
+    const place = (immediate: boolean) => {
+      const btn = activeSection ? linkRefs.current[activeSection] : null;
+      if (!btn || btn.offsetWidth === 0) {
+        gsap.to(pill, { opacity: 0, scale: 0.85, duration: 0.35, ease: EASE.out, overwrite: 'auto' });
+        return;
+      }
+      const target = { x: btn.offsetLeft, width: btn.offsetWidth, opacity: 1, scale: 1 };
+      if (immediate || !pillPlacedRef.current || prefersReducedMotion()) {
+        // First appearance: settle in place without sliding in from the left edge
+        gsap.set(pill, { x: target.x, width: target.width });
+        gsap.to(pill, { opacity: 1, scale: 1, duration: 0.45, ease: EASE.out, overwrite: 'auto' });
+      } else {
+        gsap.to(pill, { ...target, duration: 0.75, ease: EASE.out, overwrite: 'auto' });
+      }
+      pillPlacedRef.current = true;
+    };
+
+    place(false);
+    const onResize = () => place(true);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [activeSection]);
+
   useEffect(() => {
     if (!mobileOpen) return;
     acquireScrollLock('mobile-menu');
+    showNavRef.current();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileOpen(false);
     };
@@ -148,6 +258,42 @@ export function Navbar({ onNavigate }: NavbarProps) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileOpen, acquireScrollLock, releaseScrollLock]);
+
+  // Mobile menu choreography: icon morph + items cascading in
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const icon = menuIconRef.current;
+    const tweens: gsap.core.Tween[] = [];
+    if (icon) {
+      tweens.push(
+        gsap.fromTo(
+          icon,
+          { rotate: mobileOpen ? -90 : 90, scale: 0.6 },
+          { rotate: 0, scale: 1, duration: 0.55, ease: EASE.pop }
+        )
+      );
+    }
+    const list = mobileListRef.current;
+    if (mobileOpen && list) {
+      const rows = list.querySelectorAll<HTMLElement>('li');
+      tweens.push(
+        gsap.fromTo(
+          rows,
+          { y: 18, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.6,
+            stagger: 0.06,
+            delay: 0.12,
+            ease: EASE.out,
+            clearProps: 'transform,opacity',
+          }
+        )
+      );
+    }
+    return () => tweens.forEach((t) => t.kill());
+  }, [mobileOpen]);
 
   const handleLinkClick = (href: string) => {
     setMobileOpen(false);
@@ -159,32 +305,49 @@ export function Navbar({ onNavigate }: NavbarProps) {
 
   const navSurfaceClass = mobileOpen
     ? onDarkHero
-      ? 'border border-[#F2F3EC]/15 bg-[#171D1A] text-[#F2F3EC] shadow-lg shadow-black/25'
-      : 'border border-[#171D1A]/12 bg-[#F2F3EC] text-[#171D1A] shadow-sm shadow-[#171D1A]/10'
+      ? 'border border-[#F9F7F2]/15 bg-[#0C2B22] text-[#F9F7F2] shadow-lg shadow-black/25'
+      : 'border border-[#0C2B22]/12 bg-[#F9F7F2] text-[#0C2B22] shadow-sm shadow-[#0C2B22]/10'
     : scrolled
       ? onDarkHero
-        ? 'border border-[#F2F3EC]/15 bg-[#171D1A]/90 text-[#F2F3EC] backdrop-blur-md shadow-lg shadow-black/20'
-        : 'border border-[#171D1A]/12 bg-[#F2F3EC]/90 text-[#171D1A] backdrop-blur-md shadow-sm shadow-[#171D1A]/5'
-      : 'border border-transparent bg-transparent text-[#171D1A]';
+        ? 'border border-[#F9F7F2]/15 bg-[#0C2B22]/90 text-[#F9F7F2] backdrop-blur-md shadow-lg shadow-black/20'
+        : 'border border-[#0C2B22]/12 bg-[#F9F7F2]/90 text-[#0C2B22] backdrop-blur-md shadow-sm shadow-[#0C2B22]/5'
+      : onDarkHero
+        ? 'border border-transparent bg-transparent text-[#F9F7F2]'
+        : 'border border-transparent bg-transparent text-[#0C2B22]';
+
+  // Accent adapts to the surface: sage on cream, cream on forest
+  const accentBgClass = onDarkHero ? 'bg-[#F9F7F2]' : 'bg-[#3C554E]';
+  const focusRingClass = onDarkHero ? 'focus-visible:ring-[#F9F7F2]/60' : 'focus-visible:ring-[#3C554E]/60';
 
   return (
     <>
+      {/* Page progress hairline; difference blending keeps it visible on every surface */}
+      <div
+        ref={progressRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left scale-x-0 bg-[#F9F7F2] mix-blend-difference"
+      />
+
       {/* Mobile tap-outside scrim (outside header to avoid backdrop-filter/compositor mirroring) */}
       <div
         onClick={() => setMobileOpen(false)}
         aria-hidden="true"
-        className={`fixed inset-0 z-40 bg-[#171D1A]/35 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:hidden ${
+        className={`fixed inset-0 z-40 bg-[#0C2B22]/35 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:hidden ${
           mobileOpen
             ? 'pointer-events-auto opacity-100'
             : 'pointer-events-none opacity-0'
         }`}
       />
 
-      <header ref={navRef} className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-8 sm:pt-5 pointer-events-none">
+      <header
+        ref={navRef}
+        onFocusCapture={() => showNavRef.current()}
+        className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-8 sm:pt-5 pointer-events-none"
+      >
 
       <nav
         aria-label="Primary Navigation"
-        className={`mx-auto max-w-6xl overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-auto md:overflow-visible md:rounded-full md:duration-500 ${
+        className={`mx-auto max-w-6xl overflow-hidden transition-[background-color,border-color,box-shadow,border-radius,color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-auto md:overflow-visible md:rounded-full md:duration-500 ${
           mobileOpen ? 'rounded-3xl' : 'rounded-[30px]'
         } ${navSurfaceClass}`}
       >
@@ -192,56 +355,76 @@ export function Navbar({ onNavigate }: NavbarProps) {
         <div className="flex w-full items-center justify-between px-5 py-3">
           <button
             type="button"
+            data-nav-item
+            data-magnetic="0.3"
             onClick={() => handleLinkClick('#hero')}
-            className="group text-left font-display text-base font-semibold tracking-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B5D83D]/60 focus-visible:rounded-md"
+            className={`group flex items-baseline text-left font-display text-base font-semibold tracking-tight focus:outline-none focus-visible:ring-2 ${focusRingClass} focus-visible:rounded-md`}
           >
             <span>Sivanandh</span>
+            {/* Full stop, echoing the hero's "Sivanandh." — sits on the baseline in the brand green */}
             <span
-              className="ml-[0.06em] inline-block h-[0.25em] w-[0.25em] rounded-full bg-[#B5D83D] align-baseline transition-transform duration-300 group-hover:scale-150"
+              className="ml-[0.06em] inline-block size-[0.26em] origin-bottom rounded-full bg-[#3C554E] transition-transform duration-300 group-hover:scale-150"
               aria-hidden="true"
             />
-            <span className="sr-only">.</span>
           </button>
 
-          {/* Desktop links */}
-          <ul className="hidden items-center gap-7 md:flex">
-            {NAV_ITEMS.map((item) => (
-              <li key={item.href}>
-                <button
-                  type="button"
-                  onClick={() => handleLinkClick(item.href)}
-                  className={`group relative text-sm font-medium tracking-tight transition-colors duration-300 ${
-                    onDarkHero
-                      ? 'text-[#F2F3EC]/75 hover:text-[#F2F3EC]'
-                      : 'text-[#171D1A]/70 hover:text-[#171D1A]'
-                  }`}
-                >
-                  <span className="relative">
+          {/* Desktop links with a GSAP-driven active pill */}
+          <ul className="relative hidden items-center gap-1 md:flex">
+            <span
+              ref={pillRef}
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-0 top-1/2 h-8 -translate-y-1/2 rounded-full opacity-0 transition-[background-color] duration-500 ${
+                onDarkHero ? 'bg-[#F9F7F2]/[0.13]' : 'bg-[#0C2B22]/[0.07]'
+              }`}
+            />
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeSection === item.href;
+              return (
+                <li key={item.href} data-nav-item>
+                  <button
+                    ref={(el) => {
+                      linkRefs.current[item.href] = el;
+                    }}
+                    type="button"
+                    onClick={() => handleLinkClick(item.href)}
+                    aria-current={isActive ? 'true' : undefined}
+                    className={`relative z-10 -my-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium tracking-tight transition-colors duration-300 ${
+                      onDarkHero
+                        ? isActive
+                          ? 'text-[#F9F7F2]'
+                          : 'text-[#F9F7F2]/70 hover:text-[#F9F7F2]'
+                        : isActive
+                          ? 'text-[#0C2B22]'
+                          : 'text-[#0C2B22]/65 hover:text-[#0C2B22]'
+                    }`}
+                  >
                     {item.label}
-                    <span className="absolute -bottom-0.5 left-0 h-[2px] w-full origin-left scale-x-0 bg-[#B5D83D] transition-transform duration-300 ease-out group-hover:scale-x-100 motion-reduce:transition-none" />
-                  </span>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
 
           {/* Mobile menu trigger */}
           <button
             type="button"
+            data-nav-item
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all duration-200 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B5D83D]/60 md:hidden ${
+            className={`flex h-9 w-9 items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-200 active:scale-95 focus:outline-none focus-visible:ring-2 ${focusRingClass} md:hidden ${
               mobileOpen
                 ? onDarkHero
-                  ? 'border-[#B5D83D]/40 bg-[#B5D83D]/15 text-[#B5D83D]'
-                  : 'border-[#171D1A]/25 bg-[#B5D83D] text-[#171D1A]'
+                  ? 'border-[#F9F7F2]/40 bg-[#F9F7F2]/15 text-[#F9F7F2]'
+                  : 'border-[#0C2B22]/25 bg-[#3C554E] text-[#F9F7F2]'
                 : onDarkHero
-                  ? 'border-[#F2F3EC]/15 bg-[#F2F3EC]/5 text-[#F2F3EC] hover:bg-[#F2F3EC]/10'
-                  : 'border-[#171D1A]/15 bg-white/70 text-[#171D1A] hover:bg-[#171D1A]/5'
+                  ? 'border-[#F9F7F2]/15 bg-[#F9F7F2]/5 text-[#F9F7F2] hover:bg-[#F9F7F2]/10'
+                  : 'border-[#0C2B22]/15 bg-[#F9F7F2]/70 text-[#0C2B22] hover:bg-[#0C2B22]/5'
             }`}
           >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            <span ref={menuIconRef} className="flex">
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </span>
           </button>
         </div>
 
@@ -256,10 +439,11 @@ export function Navbar({ onNavigate }: NavbarProps) {
         >
           <div className="overflow-hidden">
             <ul
+              ref={mobileListRef}
               className={`divide-y border-t px-2.5 py-1.5 ${
                 onDarkHero
-                  ? 'divide-[#F2F3EC]/[0.08] border-[#F2F3EC]/10'
-                  : 'divide-[#171D1A]/[0.07] border-[#171D1A]/[0.08]'
+                  ? 'divide-[#F9F7F2]/[0.08] border-[#F9F7F2]/10'
+                  : 'divide-[#0C2B22]/[0.07] border-[#0C2B22]/[0.08]'
               }`}
             >
               {NAV_ITEMS.map((item) => {
@@ -270,33 +454,27 @@ export function Navbar({ onNavigate }: NavbarProps) {
                       type="button"
                       tabIndex={mobileOpen ? 0 : -1}
                       onClick={() => handleLinkClick(item.href)}
-                      className={`group flex w-full items-center justify-between rounded-2xl px-3.5 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B5D83D]/60 ${
+                      className={`group flex w-full items-center justify-between rounded-2xl px-3.5 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 ${focusRingClass} ${
                         isActive
                           ? onDarkHero
-                            ? 'bg-[#F2F3EC]/[0.08]'
-                            : 'bg-[#B5D83D]/25'
+                            ? 'bg-[#F9F7F2]/[0.08]'
+                            : 'bg-[#3C554E]/25'
                           : onDarkHero
-                            ? 'active:bg-[#F2F3EC]/[0.06]'
-                            : 'active:bg-[#171D1A]/[0.04]'
+                            ? 'active:bg-[#F9F7F2]/[0.06]'
+                            : 'active:bg-[#0C2B22]/[0.04]'
                       }`}
                     >
                       <div className="flex items-baseline gap-3">
                         <span
                           className={`font-display text-[17px] font-medium tracking-tight ${
-                            isActive
-                              ? onDarkHero
-                                ? 'text-[#B5D83D]'
-                                : 'text-[#171D1A]'
-                              : onDarkHero
-                                ? 'text-[#F2F3EC]'
-                                : 'text-[#171D1A]'
+                            onDarkHero ? 'text-[#F9F7F2]' : 'text-[#0C2B22]'
                           }`}
                         >
                           {item.label}
                         </span>
                         <span
                           className={`text-xs ${
-                            onDarkHero ? 'text-[#F2F3EC]/55' : 'text-[#171D1A]/55'
+                            onDarkHero ? 'text-[#F9F7F2]/55' : 'text-[#0C2B22]/55'
                           }`}
                         >
                           {item.hint}
@@ -305,17 +483,17 @@ export function Navbar({ onNavigate }: NavbarProps) {
 
                       <div className="flex items-center gap-2.5">
                         {isActive && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#B5D83D]" />
+                          <span className={`h-1.5 w-1.5 rounded-full ${accentBgClass}`} />
                         )}
                         <ArrowUpRight
                           className={`h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
                             isActive
                               ? onDarkHero
-                                ? 'text-[#B5D83D]'
-                                : 'text-[#171D1A]'
+                                ? 'text-[#F9F7F2]'
+                                : 'text-[#0C2B22]'
                               : onDarkHero
-                                ? 'text-[#F2F3EC]/50'
-                                : 'text-[#171D1A]/50'
+                                ? 'text-[#F9F7F2]/50'
+                                : 'text-[#0C2B22]/50'
                           }`}
                         />
                       </div>
@@ -328,13 +506,13 @@ export function Navbar({ onNavigate }: NavbarProps) {
             <div
               className={`flex items-center justify-between border-t px-5 py-3 ${
                 onDarkHero
-                  ? 'border-[#F2F3EC]/10 bg-[#F2F3EC]/[0.03]'
-                  : 'border-[#171D1A]/[0.08] bg-[#171D1A]/[0.03]'
+                  ? 'border-[#F9F7F2]/10 bg-[#F9F7F2]/[0.03]'
+                  : 'border-[#0C2B22]/[0.08] bg-[#0C2B22]/[0.03]'
               }`}
             >
               <span
                 className={`text-xs ${
-                  onDarkHero ? 'text-[#F2F3EC]/70' : 'text-[#171D1A]/65'
+                  onDarkHero ? 'text-[#F9F7F2]/70' : 'text-[#0C2B22]/65'
                 }`}
               >
                 Workflow &amp; automation systems
@@ -343,7 +521,7 @@ export function Navbar({ onNavigate }: NavbarProps) {
                 type="button"
                 tabIndex={mobileOpen ? 0 : -1}
                 onClick={() => handleLinkClick('#contact')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#B5D83D] px-3.5 py-1.5 text-xs font-semibold text-[#171D1A] shadow-sm transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B5D83D]/60"
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 ${focusRingClass} ${onDarkHero ? 'bg-[#F9F7F2] text-[#0C2B22]' : 'bg-[#3C554E] text-[#F9F7F2]'}`}
               >
                 <span>Let&apos;s talk</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />

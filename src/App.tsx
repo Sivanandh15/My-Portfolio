@@ -11,6 +11,7 @@ import { TechStackSection } from './components/TechStackSection';
 import { ContactSection } from './components/ContactSection';
 import { NeuralTransitionSeam } from './components/NeuralTransitionSeam';
 import { ScrollLightStream } from './components/ScrollLightStream';
+import { InteractionLayer } from './components/InteractionLayer';
 
 export default function App() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -38,7 +39,7 @@ export default function App() {
   }, [lenisRef]);
 
   return (
-    <div ref={rootRef} className="relative min-h-screen bg-[#F2F3EC] text-[#171D1A]">
+    <div ref={rootRef} className="relative min-h-screen bg-[#F9F7F2] text-[#0C2B22]">
       <ScrollLightStream containerRef={rootRef} />
       <Navbar onNavigate={scrollToSection} />
       <main>
@@ -51,8 +52,9 @@ export default function App() {
         <ApproachSection />
         <TechStackSection />
       </main>
-      <NeuralTransitionSeam direction="to-dark" />
+      <NeuralTransitionSeam direction="to-dark" darkTone="black" />
       <ContactSection />
+      <InteractionLayer />
     </div>
   );
 }

@@ -357,7 +357,7 @@ export function SelectedWorkSection() {
               split = null;
               gsap.set(titleEl, {
                 backgroundImage:
-                  'linear-gradient(110deg, #F2F3EC 42%, #D4EB82 48%, #FFFFFF 50%, #B5D83D 52%, #F2F3EC 58%)',
+                  'linear-gradient(110deg, #F9F7F2 42%, #3C554E 50%, #F9F7F2 58%)',
                 backgroundSize: '250% 100%',
                 backgroundPositionX: '100%',
                 backgroundClip: 'text',
@@ -699,7 +699,7 @@ export function SelectedWorkSection() {
   const handleNodeMouseEnter = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     gsap.to(e.currentTarget, {
-      boxShadow: '0 0 0 4px rgba(181,216,61,0.28)',
+      boxShadow: '0 0 0 4px rgba(249,247,242,0.28)',
       duration: 0.3,
       ease: 'power2.out',
       overwrite: 'auto',
@@ -709,7 +709,7 @@ export function SelectedWorkSection() {
   const handleNodeMouseLeave = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     gsap.to(e.currentTarget, {
-      boxShadow: '0 0 0 0px rgba(181,216,61,0)',
+      boxShadow: '0 0 0 0px rgba(249,247,242,0)',
       duration: 0.25,
       ease: 'power2.in',
       overwrite: 'auto',
@@ -780,7 +780,7 @@ export function SelectedWorkSection() {
     <section
       id="work"
       ref={sectionRef}
-      className="relative overflow-x-clip bg-[#171D1A] px-6 py-24 text-[#F2F3EC] sm:px-10 sm:py-32"
+      className="relative overflow-x-clip bg-[#0C2B22] px-6 py-24 text-[#F9F7F2] sm:px-10 sm:py-32"
     >
       <div
         ref={bgGridRef}
@@ -791,12 +791,12 @@ export function SelectedWorkSection() {
         {/* Header */}
         <div
           data-reveal
-          className="flex flex-col justify-between gap-6 border-t border-[#F2F3EC]/12 pt-12 md:flex-row md:items-end"
+          className="flex flex-col justify-between gap-6 border-t border-[#F9F7F2]/12 pt-12 md:flex-row md:items-end"
         >
           <div>
             <div className="mb-3 flex items-center gap-2.5">
-              <span className="h-2 w-2 rounded-full bg-[#B5D83D]" />
-              <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#F2F3EC]/65">
+              <span className="h-2 w-2 rounded-full bg-[#F9F7F2]" />
+              <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#F9F7F2]/65">
                 03 / Selected Work
               </span>
             </div>
@@ -814,14 +814,14 @@ export function SelectedWorkSection() {
           ref={simulatorRef}
           data-reveal
           data-reveal-delay="0.06"
-          className="mt-12 rounded-3xl border border-[#F2F3EC]/12 bg-[#1E2521]/95 p-6 sm:p-8"
+          className="mt-12 rounded-3xl border border-[#F9F7F2]/12 bg-[#1A382F]/95 p-6 sm:p-8"
         >
-          <div className="flex flex-col justify-between gap-4 border-b border-[#F2F3EC]/12 pb-6 lg:flex-row lg:items-center">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#F9F7F2]/12 pb-6 lg:flex-row lg:items-center">
             <div>
-              <span className="font-mono-label text-[11px] uppercase tracking-[0.2em] text-[#B5D83D]">
+              <span className="font-mono-label text-[11px] uppercase tracking-[0.2em] text-[#F9F7F2]">
                 Interactive Workflow Simulator
               </span>
-              <h3 className="mt-1 font-display text-xl font-semibold tracking-tight text-[#F2F3EC]">
+              <h3 className="mt-1 font-display text-xl font-semibold tracking-tight text-[#F9F7F2]">
                 Manual Task → Automation Workflow → Completed Result
               </h3>
             </div>
@@ -829,8 +829,9 @@ export function SelectedWorkSection() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                data-magnetic="0.3"
                 onClick={() => runSimulation()}
-                className="inline-flex items-center gap-2 rounded-full bg-[#B5D83D] px-4 py-2 text-xs font-semibold text-[#171D1A] transition-all hover:bg-[#c5e552] active:scale-[0.98]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#F9F7F2] px-4 py-2 text-xs font-semibold text-[#0C2B22] transition-colors hover:bg-[#3C554E] hover:text-[#F9F7F2] active:scale-[0.98]"
               >
                 {simStage === 2 ? (
                   <>
@@ -852,7 +853,7 @@ export function SelectedWorkSection() {
             <span
               ref={pillIndicatorRef}
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 rounded-full bg-[#F2F3EC] opacity-0 shadow-sm"
+              className="pointer-events-none absolute left-0 top-0 rounded-full bg-[#F9F7F2] opacity-0 shadow-sm"
             />
             {PROJECT_CONCEPTS.map((concept) => {
               const isActive = concept.id === activeConcept.id;
@@ -869,8 +870,8 @@ export function SelectedWorkSection() {
                   }}
                   className={`relative z-10 rounded-full px-3.5 py-1.5 font-mono-label text-xs transition-colors ${
                     isActive
-                      ? 'font-medium text-[#171D1A]'
-                      : 'border border-[#F2F3EC]/12 bg-[#F2F3EC]/5 text-[#F2F3EC]/65 hover:border-[#F2F3EC]/30 hover:text-[#F2F3EC]'
+                      ? 'font-medium text-[#0C2B22]'
+                      : 'border border-[#F9F7F2]/12 bg-[#F9F7F2]/5 text-[#F9F7F2]/65 hover:border-[#F9F7F2]/30 hover:text-[#F9F7F2]'
                   }`}
                 >
                   {concept.index} · {concept.title}
@@ -887,28 +888,28 @@ export function SelectedWorkSection() {
               onMouseLeave={handleNodeMouseLeave}
               className={`rounded-2xl border p-5 transition-colors duration-500 ${
                 simStage === 0
-                  ? 'border-[#F2F3EC]/50 bg-[#F2F3EC]/10 shadow-lg shadow-black/20'
-                  : 'border-[#F2F3EC]/12 bg-[#111613]/70'
+                  ? 'border-[#F9F7F2]/50 bg-[#F9F7F2]/10 shadow-lg shadow-black/20'
+                  : 'border-[#F9F7F2]/12 bg-[#071A14]/70'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#F2F3EC]/65">
+                <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#F9F7F2]/65">
                   01 · {activeConcept.workflow.manual.label}
                 </span>
                 <span
                   className={`h-2 w-2 rounded-full transition-colors ${
-                    simStage === 0 ? 'bg-[#F2F3EC]' : 'bg-[#F2F3EC]/30'
+                    simStage === 0 ? 'bg-[#F9F7F2]' : 'bg-[#F9F7F2]/30'
                   }`}
                 />
               </div>
-              <ul className="mt-4 space-y-2.5 text-sm text-[#F2F3EC]/85">
+              <ul className="mt-4 space-y-2.5 text-sm text-[#F9F7F2]/85">
                 {activeConcept.workflow.manual.steps.map((step) => (
                   <li
                     key={step}
                     data-sim-manual-step
                     className="flex items-center gap-2.5"
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#F2F3EC]/45" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#F9F7F2]/45" />
                     <span>{step}</span>
                   </li>
                 ))}
@@ -928,7 +929,7 @@ export function SelectedWorkSection() {
                 <path
                   d="M 18 2 C 6 16, 30 32, 18 46"
                   fill="none"
-                  stroke="rgba(242,243,236,0.16)"
+                  stroke="rgba(249,247,242,0.16)"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
@@ -936,13 +937,13 @@ export function SelectedWorkSection() {
                   data-circuit-trace
                   d="M 18 2 C 6 16, 30 32, 18 46"
                   fill="none"
-                  stroke="#B5D83D"
+                  stroke="#F9F7F2"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
                 <g data-circuit-orb opacity="0">
-                  <circle r="7" fill="rgba(181,216,61,0.32)" />
-                  <circle r="3.2" fill="#B5D83D" />
+                  <circle r="7" fill="rgba(249,247,242,0.32)" />
+                  <circle r="3.2" fill="#F9F7F2" />
                 </g>
               </svg>
 
@@ -957,7 +958,7 @@ export function SelectedWorkSection() {
                 <path
                   d="M 2 18 C 20 3, 48 33, 66 18"
                   fill="none"
-                  stroke="rgba(242,243,236,0.16)"
+                  stroke="rgba(249,247,242,0.16)"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
@@ -965,13 +966,13 @@ export function SelectedWorkSection() {
                   data-circuit-trace
                   d="M 2 18 C 20 3, 48 33, 66 18"
                   fill="none"
-                  stroke="#B5D83D"
+                  stroke="#F9F7F2"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
                 <g data-circuit-orb opacity="0">
-                  <circle r="7" fill="rgba(181,216,61,0.32)" />
-                  <circle r="3.2" fill="#B5D83D" />
+                  <circle r="7" fill="rgba(249,247,242,0.32)" />
+                  <circle r="3.2" fill="#F9F7F2" />
                 </g>
               </svg>
             </div>
@@ -982,34 +983,34 @@ export function SelectedWorkSection() {
               onMouseLeave={handleNodeMouseLeave}
               className={`relative overflow-hidden rounded-2xl border p-5 transition-colors duration-500 ${
                 simStage === 1
-                  ? 'border-[#B5D83D] bg-[#B5D83D]/15 shadow-lg shadow-[#B5D83D]/15'
-                  : 'border-[#B5D83D]/35 bg-[#B5D83D]/[0.06]'
+                  ? 'border-[#F9F7F2] bg-[#F9F7F2]/15 shadow-lg shadow-[#F9F7F2]/15'
+                  : 'border-[#F9F7F2]/35 bg-[#F9F7F2]/[0.06]'
               }`}
             >
               <div
                 data-sim-scanline
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#B5D83D]/25 to-transparent opacity-0"
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#F9F7F2]/25 to-transparent opacity-0"
               />
               <div className="relative z-10 flex items-center justify-between">
-                <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#B5D83D]">
+                <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#F9F7F2]">
                   02 · {activeConcept.workflow.automation.label}
                 </span>
                 <span
                   className={`h-2 w-2 rounded-full transition-all ${
                     simStage === 1
-                      ? 'scale-125 bg-[#B5D83D] ring-4 ring-[#B5D83D]/30'
-                      : 'bg-[#B5D83D]/60'
+                      ? 'scale-125 bg-[#F9F7F2] ring-4 ring-[#F9F7F2]/30'
+                      : 'bg-[#F9F7F2]/60'
                   }`}
                 />
               </div>
               <p
                 data-sim-engine
-                className="relative z-10 mt-2 font-mono-label text-xs text-[#F2F3EC]"
+                className="relative z-10 mt-2 font-mono-label text-xs text-[#F9F7F2]"
               >
                 {activeConcept.workflow.automation.engine}
               </p>
-              <ul className="relative z-10 mt-3 space-y-2 text-sm text-[#F2F3EC]/90">
+              <ul className="relative z-10 mt-3 space-y-2 text-sm text-[#F9F7F2]/90">
                 {activeConcept.workflow.automation.steps.map((step) => (
                   <li
                     key={step}
@@ -1018,7 +1019,7 @@ export function SelectedWorkSection() {
                   >
                     <span
                       data-sim-auto-dot
-                      className="h-1.5 w-1.5 rounded-full bg-[#B5D83D]"
+                      className="h-1.5 w-1.5 rounded-full bg-[#F9F7F2]"
                     />
                     <span>{step}</span>
                   </li>
@@ -1039,7 +1040,7 @@ export function SelectedWorkSection() {
                 <path
                   d="M 18 2 C 30 16, 6 32, 18 46"
                   fill="none"
-                  stroke="rgba(242,243,236,0.16)"
+                  stroke="rgba(249,247,242,0.16)"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
@@ -1047,13 +1048,13 @@ export function SelectedWorkSection() {
                   data-circuit-trace
                   d="M 18 2 C 30 16, 6 32, 18 46"
                   fill="none"
-                  stroke="#B5D83D"
+                  stroke="#F9F7F2"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
                 <g data-circuit-orb opacity="0">
-                  <circle r="7" fill="rgba(181,216,61,0.32)" />
-                  <circle r="3.2" fill="#B5D83D" />
+                  <circle r="7" fill="rgba(249,247,242,0.32)" />
+                  <circle r="3.2" fill="#F9F7F2" />
                 </g>
               </svg>
 
@@ -1068,7 +1069,7 @@ export function SelectedWorkSection() {
                 <path
                   d="M 2 18 C 20 33, 48 3, 66 18"
                   fill="none"
-                  stroke="rgba(242,243,236,0.16)"
+                  stroke="rgba(249,247,242,0.16)"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
@@ -1076,13 +1077,13 @@ export function SelectedWorkSection() {
                   data-circuit-trace
                   d="M 2 18 C 20 33, 48 3, 66 18"
                   fill="none"
-                  stroke="#B5D83D"
+                  stroke="#F9F7F2"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
                 <g data-circuit-orb opacity="0">
-                  <circle r="7" fill="rgba(181,216,61,0.32)" />
-                  <circle r="3.2" fill="#B5D83D" />
+                  <circle r="7" fill="rgba(249,247,242,0.32)" />
+                  <circle r="3.2" fill="#F9F7F2" />
                 </g>
               </svg>
             </div>
@@ -1093,19 +1094,19 @@ export function SelectedWorkSection() {
               onMouseLeave={handleNodeMouseLeave}
               className={`relative overflow-hidden rounded-2xl border p-5 transition-colors duration-500 ${
                 simStage === 2
-                  ? 'border-[#B5D83D] bg-[#F2F3EC] text-[#171D1A] shadow-xl'
-                  : 'border-[#F2F3EC]/15 bg-[#F2F3EC]/[0.04] text-[#F2F3EC]'
+                  ? 'border-[#F9F7F2] bg-[#F9F7F2] text-[#0C2B22] shadow-xl'
+                  : 'border-[#F9F7F2]/15 bg-[#F9F7F2]/[0.04] text-[#F9F7F2]'
               }`}
             >
               <div
                 data-sim-result-sheen
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#B5D83D]/30 to-transparent opacity-0"
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#F9F7F2]/30 to-transparent opacity-0"
               />
               <div className="relative z-10 flex items-center justify-between">
                 <span
                   className={`font-mono-label text-[10px] uppercase tracking-[0.2em] ${
-                    simStage === 2 ? 'text-[#171D1A]/65' : 'text-[#F2F3EC]/65'
+                    simStage === 2 ? 'text-[#0C2B22]/65' : 'text-[#F9F7F2]/65'
                   }`}
                 >
                   03 · {activeConcept.workflow.result.label}
@@ -1113,7 +1114,7 @@ export function SelectedWorkSection() {
                 <CheckCircle2
                   ref={checkIconRef}
                   className={`h-4 w-4 transition-colors ${
-                    simStage === 2 ? 'text-[#171D1A]' : 'text-[#F2F3EC]/45'
+                    simStage === 2 ? 'text-[#0C2B22]' : 'text-[#F9F7F2]/45'
                   }`}
                 />
               </div>
@@ -1127,8 +1128,8 @@ export function SelectedWorkSection() {
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
                         simStage === 2
-                          ? 'bg-[#B5D83D] ring-1 ring-[#171D1A]/30'
-                          : 'bg-[#B5D83D]'
+                          ? 'bg-[#3C554E] ring-1 ring-[#0C2B22]/30'
+                          : 'bg-[#F9F7F2]'
                       }`}
                     />
                     <span>{outcome}</span>
@@ -1148,7 +1149,7 @@ export function SelectedWorkSection() {
           <div className="mb-3 lg:hidden">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-[#F2F3EC]/65">
+                <span className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-[#F9F7F2]/65">
                   Blueprint Deck
                 </span>
               </div>
@@ -1165,8 +1166,8 @@ export function SelectedWorkSection() {
                         aria-label={`Jump to ${concept.title}`}
                         className={`rounded-full px-2 py-0.5 font-mono-label text-[10px] transition-colors ${
                           isCurrent
-                            ? 'bg-[#B5D83D] font-semibold text-[#171D1A]'
-                            : 'bg-[#F2F3EC]/[0.06] text-[#F2F3EC]/65 hover:text-[#F2F3EC]'
+                            ? 'bg-[#F9F7F2] font-semibold text-[#0C2B22]'
+                            : 'bg-[#F9F7F2]/[0.06] text-[#F9F7F2]/65 hover:text-[#F9F7F2]'
                         }`}
                       >
                         {concept.index}
@@ -1174,10 +1175,10 @@ export function SelectedWorkSection() {
                     );
                   })}
                 </div>
-                <div className="font-mono-label text-xs text-[#F2F3EC]/55">
+                <div className="font-mono-label text-xs text-[#F9F7F2]/55">
                   <span
                     ref={mobileDeckCounterRef}
-                    className="inline-block text-base font-bold text-[#F2F3EC]"
+                    className="inline-block text-base font-bold text-[#F9F7F2]"
                   >
                     {PROJECT_CONCEPTS[activeDeckIndex]?.index ?? '01'}
                   </span>
@@ -1188,10 +1189,10 @@ export function SelectedWorkSection() {
               </div>
             </div>
 
-            <div className="mt-2.5 h-[2px] w-full overflow-hidden rounded-full bg-[#F2F3EC]/12">
+            <div className="mt-2.5 h-[2px] w-full overflow-hidden rounded-full bg-[#F9F7F2]/12">
               <div
                 ref={mobileDeckProgressRef}
-                className="h-full w-full origin-left scale-x-0 bg-[#B5D83D]"
+                className="h-full w-full origin-left scale-x-0 bg-[#F9F7F2]"
               />
             </div>
           </div>
@@ -1200,13 +1201,13 @@ export function SelectedWorkSection() {
           <aside className="hidden lg:flex lg:flex-col lg:justify-between lg:pt-10">
             <div>
               <div className="flex items-baseline justify-between">
-                <span className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-[#F2F3EC]/65">
+                <span className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-[#F9F7F2]/65">
                   Blueprint Deck
                 </span>
-                <div className="font-mono-label text-sm text-[#F2F3EC]/55">
+                <div className="font-mono-label text-sm text-[#F9F7F2]/55">
                   <span
                     ref={deckCounterRef}
-                    className="inline-block text-2xl font-bold text-[#F2F3EC]"
+                    className="inline-block text-2xl font-bold text-[#F9F7F2]"
                   >
                     {PROJECT_CONCEPTS[activeDeckIndex]?.index ?? '01'}
                   </span>
@@ -1216,10 +1217,10 @@ export function SelectedWorkSection() {
                 </div>
               </div>
 
-              <div className="mt-4 h-[2px] w-full overflow-hidden rounded-full bg-[#F2F3EC]/12">
+              <div className="mt-4 h-[2px] w-full overflow-hidden rounded-full bg-[#F9F7F2]/12">
                 <div
                   ref={deckProgressRef}
-                  className="h-full w-full origin-left scale-x-0 bg-[#B5D83D]"
+                  className="h-full w-full origin-left scale-x-0 bg-[#F9F7F2]"
                 />
               </div>
 
@@ -1233,14 +1234,14 @@ export function SelectedWorkSection() {
                         onClick={() => jumpToDeckCard(idx)}
                         className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-all ${
                           isCurrent
-                            ? 'bg-[#F2F3EC]/[0.08] text-[#F2F3EC]'
-                            : 'text-[#F2F3EC]/55 hover:bg-[#F2F3EC]/[0.04] hover:text-[#F2F3EC]/85'
+                            ? 'bg-[#F9F7F2]/[0.08] text-[#F9F7F2]'
+                            : 'text-[#F9F7F2]/55 hover:bg-[#F9F7F2]/[0.04] hover:text-[#F9F7F2]/85'
                         }`}
                       >
                         <div className="flex items-center gap-3">
                           <span
                             className={`font-mono-label text-xs ${
-                              isCurrent ? 'text-[#B5D83D]' : 'text-[#F2F3EC]/45'
+                              isCurrent ? 'text-[#F9F7F2]' : 'text-[#F9F7F2]/45'
                             }`}
                           >
                             {concept.index}
@@ -1252,7 +1253,7 @@ export function SelectedWorkSection() {
                         <span
                           className={`h-1.5 w-1.5 rounded-full transition-transform ${
                             isCurrent
-                              ? 'scale-125 bg-[#B5D83D]'
+                              ? 'scale-125 bg-[#F9F7F2]'
                               : 'scale-0 bg-transparent'
                           }`}
                         />
@@ -1263,7 +1264,7 @@ export function SelectedWorkSection() {
               </ul>
             </div>
 
-            <p className="mt-8 font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#F2F3EC]/55">
+            <p className="mt-8 font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#F9F7F2]/55">
               Scroll to cycle cards · Click to inspect
             </p>
           </aside>
@@ -1279,33 +1280,37 @@ export function SelectedWorkSection() {
                 <article
                   key={project.id}
                   data-work-card
+                  data-cursor-label={isFront ? 'Open' : undefined}
+                  onClick={() => {
+                    if (isFront) setSelectedProject(project);
+                  }}
                   onPointerDown={handleCardPointerMove}
                   onPointerMove={handleCardPointerMove}
-                  className={`group relative col-start-1 row-start-1 flex flex-col justify-between overflow-hidden rounded-3xl border border-[#F2F3EC]/15 bg-[#1E2521] p-5 shadow-2xl shadow-black/50 transition-colors duration-500 will-change-transform hover:border-[#F2F3EC]/30 sm:p-7 lg:absolute lg:inset-x-0 lg:top-10 lg:p-8 ${
-                    isFront ? 'pointer-events-auto' : 'pointer-events-none'
+                  className={`group relative col-start-1 row-start-1 flex flex-col justify-between overflow-hidden rounded-3xl border border-[#F9F7F2]/15 bg-[#1A382F] p-5 shadow-2xl shadow-black/50 transition-colors duration-500 will-change-transform hover:border-[#F9F7F2]/30 sm:p-7 lg:absolute lg:inset-x-0 lg:top-10 lg:p-8 ${
+                    isFront ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'
                   }`}
                 >
                   <div
                     data-card-glow
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-0 top-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#B5D83D]/14 opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-100 group-active:opacity-100"
+                    className="pointer-events-none absolute left-0 top-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F9F7F2]/14 opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-100 group-active:opacity-100"
                   />
 
                   <div className="relative z-10">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <span className="font-mono-label text-xs text-[#B5D83D]">
+                        <span className="font-mono-label text-xs text-[#F9F7F2]">
                           {project.index}
                         </span>
-                        <span className="h-1 w-1 rounded-full bg-[#F2F3EC]/30" />
-                        <span className="font-mono-label text-[11px] uppercase tracking-[0.18em] text-[#F2F3EC]/65">
+                        <span className="h-1 w-1 rounded-full bg-[#F9F7F2]/30" />
+                        <span className="font-mono-label text-[11px] uppercase tracking-[0.18em] text-[#F9F7F2]/65">
                           {project.category}
                         </span>
                       </div>
                     </div>
 
                     <div className="mt-3 flex items-center justify-between gap-3 sm:mt-4">
-                      <h3 className="font-display text-xl font-bold tracking-tight text-[#F2F3EC] sm:text-2xl lg:text-3xl">
+                      <h3 className="font-display text-xl font-bold tracking-tight text-[#F9F7F2] sm:text-2xl lg:text-3xl">
                         {project.title}
                       </h3>
                       <ProjectNeuralAccent projectId={project.id} isActive={isFront} />
@@ -1313,50 +1318,50 @@ export function SelectedWorkSection() {
 
                     <div className="mt-3.5 grid gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4">
                       <div>
-                        <p className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#F2F3EC]/55">
+                        <p className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#F9F7F2]/55">
                           Problem
                         </p>
-                        <p className="mt-1 text-[13px] leading-snug text-[#F2F3EC]/70 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
+                        <p className="mt-1 text-[13px] leading-snug text-[#F9F7F2]/70 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
                           {project.problem}
                         </p>
                       </div>
 
                       <div>
-                        <p className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#B5D83D]">
+                        <p className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#F9F7F2]">
                           Automation Solution
                         </p>
-                        <p className="mt-1 text-[13px] leading-snug text-[#F2F3EC]/90 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
+                        <p className="mt-1 text-[13px] leading-snug text-[#F9F7F2]/90 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
                           {project.solution}
                         </p>
                       </div>
                     </div>
 
                     {/* Compact Before vs After Strip */}
-                    <div className="relative mt-4 overflow-hidden rounded-2xl border border-[#F2F3EC]/12 bg-[#111613]/85 p-3 sm:mt-6 sm:p-4">
+                    <div className="relative mt-4 overflow-hidden rounded-2xl border border-[#F9F7F2]/12 bg-[#071A14]/85 p-3 sm:mt-6 sm:p-4">
                       <div
                         aria-hidden="true"
-                        className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#F2F3EC]/25 via-[#B5D83D] to-[#F2F3EC]/45"
+                        className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#F9F7F2]/25 via-[#F9F7F2] to-[#F9F7F2]/45"
                       />
                       <div className="grid gap-2.5 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-3">
                         <div>
-                          <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#F2F3EC]/55">
+                          <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#F9F7F2]/55">
                             Before (Manual)
                           </span>
-                          <p className="mt-0.5 text-xs text-[#F2F3EC]/70 sm:mt-1">
+                          <p className="mt-0.5 text-xs text-[#F9F7F2]/70 sm:mt-1">
                             {project.workflow.manual.steps.join(' → ')}
                           </p>
                         </div>
 
                         <ArrowRight
                           data-card-arrow
-                          className="hidden h-4 w-4 text-[#B5D83D] sm:block"
+                          className="hidden h-4 w-4 text-[#F9F7F2] sm:block"
                         />
 
                         <div>
-                          <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#B5D83D]">
+                          <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#F9F7F2]">
                             After (Automated)
                           </span>
-                          <p className="mt-0.5 text-xs font-medium text-[#F2F3EC] sm:mt-1">
+                          <p className="mt-0.5 text-xs font-medium text-[#F9F7F2] sm:mt-1">
                             {project.workflow.result.outcomes.join(' · ')}
                           </p>
                         </div>
@@ -1364,13 +1369,13 @@ export function SelectedWorkSection() {
                     </div>
                   </div>
 
-                  <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#F2F3EC]/12 pt-3.5 sm:mt-6 sm:gap-4 sm:pt-5">
+                  <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#F9F7F2]/12 pt-3.5 sm:mt-6 sm:gap-4 sm:pt-5">
                     <div className="flex flex-wrap gap-1.5">
                       {project.tools.map((tool) => (
                         <span
                           key={tool}
                           data-card-tool
-                          className="rounded-full border border-[#F2F3EC]/12 bg-[#F2F3EC]/[0.04] px-2.5 py-1 font-mono-label text-[10px] text-[#F2F3EC]/70 sm:text-[11px]"
+                          className="rounded-full border border-[#F9F7F2]/12 bg-[#F9F7F2]/[0.04] px-2.5 py-1 font-mono-label text-[10px] text-[#F9F7F2]/70 sm:text-[11px]"
                         >
                           {tool}
                         </span>
@@ -1383,7 +1388,7 @@ export function SelectedWorkSection() {
                       onPointerEnter={handleCtaPointerEnter}
                       onPointerMove={handleCtaPointerMove}
                       onPointerLeave={handleCtaPointerLeave}
-                      className="inline-flex items-center gap-2 rounded-full border border-[#F2F3EC]/20 bg-[#F2F3EC] px-4 py-2 text-xs font-semibold text-[#171D1A] transition-colors hover:border-[#B5D83D] hover:bg-[#B5D83D] hover:text-[#171D1A]"
+                      className="inline-flex items-center gap-2 rounded-full border border-[#F9F7F2]/20 bg-[#F9F7F2] px-4 py-2 text-xs font-semibold text-[#0C2B22] transition-colors hover:border-[#3C554E] hover:bg-[#3C554E] hover:text-[#F9F7F2]"
                     >
                       <span>View Project Details</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />

@@ -1,17 +1,36 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown } from 'lucide-react';
 import { PORTFOLIO_PROFILE } from '../data/portfolioData';
-
-gsap.registerPlugin(ScrollTrigger);
+import {
+  gsap,
+  ScrollTrigger,
+  SplitText,
+  EASE,
+  isAtPageTop,
+  markIntroChromeReady,
+} from '../lib/motion';
+import { HeroGlassBackground } from './HeroGlassBackground';
 
 // Tunable constants for interactive name physics + round particle sphere -> letter-by-letter text morph
 const PHRASE_ONE_LINES = ['I automate', 'the repetitive.'];
 const PHRASE_TWO_LINES = ['So you can focus', 'on what matters.'];
 const FONT_FAMILY = '"Geist", system-ui, -apple-system, sans-serif';
-const INK_COLOR = '#171D1A';
-const ACCENT_COLOR = '#B5D83D';
+// The hero sits on dark reeded glass, so particles and type are cream; full stops wear the brand green
+const INK_COLOR = '#F9F7F2';
+const ACCENT_COLOR = '#3C554E';
+// The "Sivanandh." full stop grows into the cream sphere, so its colour blends across this many sprite steps
+const SPHERE_TINT_STEPS = 16;
+
+function mixHex(from: string, to: string, t: number): string {
+  const a = parseInt(from.slice(1), 16);
+  const b = parseInt(to.slice(1), 16);
+  const ch = (shift: number) => {
+    const ca = (a >> shift) & 255;
+    const cb = (b >> shift) & 255;
+    return Math.round(ca + (cb - ca) * t);
+  };
+  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+}
 const TAU = Math.PI * 2;
 const GOLDEN_ANGLE = 2.399963229728653;
 
@@ -26,6 +45,15 @@ const STAGE = {
   GATHER_END: 0.71,
   P2_START: 0.70,         // 0.70 -> 0.95: Particles peel from the round sphere letter-by-letter into Phrase 2
   P2_END: 0.95,
+};
+
+// Load intro (normalised 0 -> 1 over the stream phase): the full stop pops in first, then
+// particles stream out of it into "Sivanandh", letters nearest the dot leaving first.
+const INTRO = {
+  DELAY_SPAN: 0.36,      // stagger from the dot to the first letter
+  JITTER: 0.08,          // per-particle launch jitter
+  FLIGHT: 0.46,          // flight time of one particle
+  GLYPH_FADE_START: 0.9, // crossfade dotted particles into the crisp glyphs
 };
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -507,31 +535,10 @@ export function HeroDotMorph() {
     if (!ctx) return;
 
     const inkSprite = createDotSprite(INK_COLOR);
-    const limeSprite = createDotSprite(ACCENT_COLOR);
-    const zoomSprite = createDotSprite(ACCENT_COLOR);
-    const zoomCtx = zoomSprite.getContext('2d');
-    let lastZoomStep = 0;
-
-    const getSphereSprite = (mix: number): HTMLCanvasElement => {
-      if (mix <= 0.001) return limeSprite;
-      if (mix >= 0.999) return inkSprite;
-      const step = Math.round(mix * 64);
-      if (step <= 0) return limeSprite;
-      if (step >= 64) return inkSprite;
-      if (step !== lastZoomStep && zoomCtx) {
-        lastZoomStep = step;
-        const t = step / 64;
-        const r = Math.round(181 + (23 - 181) * t);
-        const g = Math.round(216 + (29 - 216) * t);
-        const b = Math.round(61 + (26 - 61) * t);
-        zoomCtx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
-        zoomCtx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-        zoomCtx.beginPath();
-        zoomCtx.arc(SPRITE_SIZE / 2, SPRITE_SIZE / 2, SPRITE_RADIUS, 0, TAU);
-        zoomCtx.fill();
-      }
-      return zoomSprite;
-    };
+    const accentSprite = createDotSprite(ACCENT_COLOR);
+    const sphereSprites = Array.from({ length: SPHERE_TINT_STEPS + 1 }, (_, k) =>
+      createDotSprite(mixHex(ACCENT_COLOR, INK_COLOR, k / SPHERE_TINT_STEPS))
+    );
 
     let sys: ParticleSystem | null = null;
     let cur = 0;
@@ -541,6 +548,22 @@ export function HeroDotMorph() {
     let disposed = false;
     let stageRectLeft = 0;
     let stageRectTop = 0;
+
+    // Intro choreography state, tweened by GSAP and read by apply() every frame.
+    // dot: full-stop scale, t: name stream progress, ui: subtitle/hint visibility.
+    const playIntro = isAtPageTop();
+    const intro = playIntro ? { dot: 0, t: 0, ui: 0 } : { dot: 1, t: 1, ui: 1 };
+    let introRunning = playIntro;
+    let introTl: gsap.core.Timeline | null = null;
+    let introStartTimer: number | null = null;
+    let subtitleSplit: SplitText | null = null;
+
+    // If the visitor starts scrolling mid-intro, fast-forward it so the sphere story isn't held up
+    const hurryIntro = () => {
+      if (!introRunning || !introTl) return;
+      if (introTl.paused()) introTl.play();
+      introTl.timeScale(3);
+    };
 
     const syncStageRect = () => {
       const r = stage.getBoundingClientRect();
@@ -734,19 +757,10 @@ export function HeroDotMorph() {
         phrase2,
         p1Crisp: new Float32Array(phrase1.letters.length),
         p2Crisp: new Float32Array(phrase2.letters.length),
-        bx: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
-        by: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
-        br: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
+        bx: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
+        by: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
+        br: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
       };
-
-      const p2Dot = phrase2.letters.find((l) => l.isAccentDot);
-      if (p2Dot && p2Dot.dotX !== undefined && p2Dot.dotY !== undefined) {
-        section.dataset.streamOriginX = String(stageRect.left + p2Dot.dotX);
-        section.dataset.streamOriginY = String(p2Dot.dotY);
-        section.dataset.streamOriginR = String(p2Dot.dotR ?? 5);
-        section.dataset.streamStageH = String(H);
-        window.dispatchEvent(new CustomEvent('stream-origin-update'));
-      }
     };
 
     const stepNameHoverPhysics = (
@@ -755,7 +769,8 @@ export function HeroDotMorph() {
       nowMs: number
     ): boolean => {
       if (!sys) return false;
-      if (p >= STAGE.NAME_FADE_END) {
+      // The intro draws the name analytically; pointer physics resumes once it has landed
+      if (p >= STAGE.NAME_FADE_END || intro.t < 1) {
         sys.anyNameMoving = false;
         return false;
       }
@@ -944,13 +959,12 @@ export function HeroDotMorph() {
 
       ctx.clearRect(0, 0, W, H);
       heroProgressRef.current = p;
-      section.dataset.heroComplete = p >= 0.98 ? '1' : '0';
 
       if (subtitleRef.current) {
         subtitleRef.current.style.opacity = String(1 - clamp(p / 0.1));
       }
       if (hintRef.current) {
-        hintRef.current.style.opacity = String(0.65 * (1 - clamp(p * 10)));
+        hintRef.current.style.opacity = String(0.65 * (1 - clamp(p * 10)) * intro.ui);
       }
       if (progressBarRef.current) {
         progressBarRef.current.style.transform = `scaleX(${clamp(p)})`;
@@ -963,7 +977,57 @@ export function HeroDotMorph() {
         const scrollDrift = easeOutCubic(nameScrollT);
         const isScrollingName = p > 0.005;
 
-        if (!isScrollingName && !anyNameMoving) {
+        if (intro.t < 1) {
+          // Load intro: particles stream out of the full stop and arc into their letters
+          const it = intro.t;
+          const timeSec = nowMs * 0.001;
+          const spanW = Math.max(1, cx - nameSample.boxLeft);
+          const glyphFade = isScrollingName
+            ? 0
+            : clamp((it - INTRO.GLYPH_FADE_START) / (1 - INTRO.GLYPH_FADE_START));
+
+          ctx.save();
+          ctx.globalAlpha = nameAlpha * (1 - glyphFade);
+          for (let i = 0; i < nameN; i++) {
+            const hx = nx[i];
+            const hy = ny[i];
+            const delay = clamp((cx - hx) / spanW) * INTRO.DELAY_SPAN + nsd[i] * INTRO.JITTER;
+            const local = clamp((it - delay) / INTRO.FLIGHT);
+            if (local <= 0) continue; // still inside the dot
+
+            const e = 1 - Math.pow(1 - local, 4);
+            const air = Math.sin(local * Math.PI);
+            const [fx, fy] = sampleCurlField(hx, hy, timeSec + nsd[i]);
+            let x = cx + (hx - cx) * e + fx * air * 14;
+            let y = cy + (hy - cy) * e - air * (18 + nsd[i] * 46) + fy * air * 10;
+
+            if (scrollDrift > 0) {
+              x += ((nsd[i] - 0.5) * 48 + fx * 26) * scrollDrift;
+              y += (-42 - nsd[i] * 54 + fy * 20) * scrollDrift;
+            }
+
+            const half = nameR * (0.5 + 0.5 * Math.min(1, local * 1.8)) * SPRITE_DRAW_SCALE;
+            ctx.drawImage(inkSprite, x - half, y - half, half * 2, half * 2);
+          }
+          ctx.restore();
+
+          if (glyphFade > 0) {
+            ctx.save();
+            ctx.globalAlpha = nameAlpha * glyphFade;
+            ctx.drawImage(
+              nameSample.staticCanvas,
+              0,
+              0,
+              nameSample.staticCanvas.width,
+              nameSample.staticCanvas.height,
+              nameSample.boxLeft,
+              nameSample.boxTop,
+              nameSample.boxW,
+              nameSample.boxH
+            );
+            ctx.restore();
+          }
+        } else if (!isScrollingName && !anyNameMoving) {
           ctx.save();
           ctx.globalAlpha = nameAlpha;
           ctx.drawImage(
@@ -1096,6 +1160,8 @@ export function HeroDotMorph() {
       if (isSecondPhase) {
         sphereR = R1 * 0.82;
       }
+      // Intro: the full stop (the collapsed sphere) pops in with a spring
+      sphereR *= intro.dot;
 
       const sphereCx = cx + (W / 2 - cx) * eGrow;
       const sphereCy = cy + (H / 2 - cy) * eGrow;
@@ -1115,23 +1181,24 @@ export function HeroDotMorph() {
       const p2Norm = clamp((p - STAGE.P2_START) / p2Span);
 
       const maxSphereDotR = W < 640 ? 1.55 : 1.95;
-      const sphereDotBase = clamp(
-        r0 * 0.2 + (maxSphereDotR - r0 * 0.2) * clamp(qGrow / 0.65),
-        1.1,
-        maxSphereDotR
-      );
+      const sphereDotBase =
+        clamp(
+          r0 * 0.2 + (maxSphereDotR - r0 * 0.2) * clamp(qGrow / 0.65),
+          1.1,
+          maxSphereDotR
+        ) * Math.min(1, intro.dot);
 
-      // Reveal crisp solid typography only AFTER all particles of that letter have landed (p >= localEnd)
+      // Compute per-letter crisp text reveal alphas (each letter turns into crisp text right as it lands)
       for (let li = 0; li < phrase1.letters.length; li++) {
         if (p < STAGE.P1_START) {
           p1Crisp[li] = 0;
           continue;
         }
         const localEnd = STAGE.P1_START + phrase1.letters[li].endNorm * p1Span;
-        const fadeIn = clamp((p - localEnd) / 0.014);
+        const fadeIn = clamp((p - (localEnd - 0.014)) / 0.024);
         const fadeOut =
           p >= STAGE.GATHER_START
-            ? 1 - clamp((p - STAGE.GATHER_START) / 0.018)
+            ? 1 - clamp((p - STAGE.GATHER_START) / 0.035)
             : 1;
         p1Crisp[li] = Math.min(fadeIn, fadeOut);
       }
@@ -1142,21 +1209,22 @@ export function HeroDotMorph() {
           continue;
         }
         const localEnd = STAGE.P2_START + phrase2.letters[li].endNorm * p2Span;
-        p2Crisp[li] = clamp((p - localEnd) / 0.014);
+        p2Crisp[li] = clamp((p - (localEnd - 0.014)) / 0.024);
       }
 
-      // Dot starts in #B5D83D green and transitions smoothly to dark #171D1A ink as it zooms into the 3D sphere
+      // Sphere particles are cream shaded by depth; travelling particles draw at full strength on their way to the words
       const toSphereColor = clamp(qGrow / 0.5);
-      const sphereColorMix = easeInOutCubic(clamp((qGrow - 0.06) / 0.64));
-      const sphereSprite = getSphereSprite(sphereColorMix);
 
       const c0a = (1 - toSphereColor) * 1.0 + toSphereColor * 0.24;
       const c1a = (1 - toSphereColor) * 1.0 + toSphereColor * 0.62;
       const c2a = (1 - toSphereColor) * 1.0 + toSphereColor * 0.94;
 
-      const passAlphas = [c0a, c1a, c2a, 0.95];
+      // Passes 0-2: sphere by depth; 3: travelling particles; 4: full-stop particles (brand green)
+      const passAlphas = [c0a, c1a, c2a, 0.95, 1];
       const { bx, by, br } = sys;
-      const bLen = [0, 0, 0, 0];
+      const bLen = [0, 0, 0, 0, 0];
+      // While collapsed it *is* the "Sivanandh." full stop (green); it turns cream as it grows into the sphere
+      const sphereSprite = sphereSprites[Math.round(toSphereColor * SPHERE_TINT_STEPS)];
 
       for (let i = 0; i < N; i++) {
         const vx = ux[i];
@@ -1277,19 +1345,21 @@ export function HeroDotMorph() {
 
         if (!visible) continue;
 
-        const isAccentTarget = isSecondPhase ? a2[i] === 1 : a1[i] === 1;
-        // Travelling particles and landed accent full-stop particles use #B5D83D (pass 3);
-        // landed letter particles use crisp foreground ink (pass 2) while sphere particles shade by depth
+        // Until phrase 2 starts peeling, the particles in flight are phrase 1's (gathering back), so use its accent map
+        const isAccentTarget =
+          isSecondPhase && p >= STAGE.P2_START ? a2[i] === 1 : a1[i] === 1;
+        // Full-stop particles go green as they fly and once landed (pass 4); other travellers stay cream (pass 3);
+        // sphere particles shade by depth
         const targetPass =
-          isTravelling || (hasLanded && isAccentTarget)
-            ? 3
-            : hasLanded
-              ? 2
+          isAccentTarget && (isTravelling || hasLanded)
+            ? 4
+            : isTravelling
+              ? 3
               : rz < -0.15
-                ? 0
-                : rz < 0.35
-                  ? 1
-                  : 2;
+              ? 0
+              : rz < 0.35
+                ? 1
+                : 2;
 
         const k = bLen[targetPass]++;
         bx[targetPass][k] = x;
@@ -1298,11 +1368,11 @@ export function HeroDotMorph() {
       }
 
       ctx.save();
-      for (let pass = 0; pass < 4; pass++) {
+      for (let pass = 0; pass < 5; pass++) {
         const len = bLen[pass];
         if (len === 0) continue;
         ctx.globalAlpha = passAlphas[pass];
-        const sprite = pass === 3 ? limeSprite : sphereSprite;
+        const sprite = pass === 4 ? accentSprite : pass === 3 ? inkSprite : sphereSprite;
         const pxArr = bx[pass];
         const pyArr = by[pass];
         const prArr = br[pass];
@@ -1353,7 +1423,7 @@ export function HeroDotMorph() {
       const sphereSpinning =
         (cur > 0.003 && cur < 0.605) ||
         (cur >= STAGE.GATHER_START && cur < STAGE.P2_END);
-      if (cur === tgt && !hoverMoving && !sphereSpinning) {
+      if (cur === tgt && !hoverMoving && !sphereSpinning && !introRunning) {
         stopTick();
       }
     };
@@ -1402,7 +1472,7 @@ export function HeroDotMorph() {
     stage.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
     const ctxGsap = gsap.context(() => {
-      const st = ScrollTrigger.create({
+      ScrollTrigger.create({
         trigger: section,
         start: 'top top',
         end: '+=150%',
@@ -1411,24 +1481,21 @@ export function HeroDotMorph() {
         invalidateOnRefresh: true,
         refreshPriority: 10,
         onUpdate: (self) => {
-          section.dataset.heroPinEnd = String(self.end);
+          if (self.progress > 0.01) hurryIntro();
           requestTick(self.progress);
         },
         onEnter: syncStageRect,
         onEnterBack: syncStageRect,
         onLeaveBack: syncStageRect,
         onRefresh: (self) => {
-          section.dataset.heroPinEnd = String(self.end);
           buildSystem();
           cur = tgt = self.progress;
           apply(cur, performance.now());
           if (cur > 0.003 && cur < STAGE.P2_END) {
             ensureTick();
           }
-          window.dispatchEvent(new CustomEvent('stream-origin-update'));
         },
       });
-      section.dataset.heroPinEnd = String(st.end);
     }, section);
 
     const init = () => {
@@ -1445,6 +1512,57 @@ export function HeroDotMorph() {
           apply(cur, performance.now());
         }
       });
+    }
+
+    // Intro choreography: dot pops -> name streams out of it -> subtitle words rise -> chrome arrives
+    if (playIntro) {
+      const subtitleEl = subtitleRef.current;
+      if (subtitleEl) {
+        subtitleSplit = SplitText.create(subtitleEl, {
+          type: 'words',
+          mask: 'words',
+          wordsClass: 'split-word',
+        });
+        gsap.set(subtitleSplit.words, { yPercent: 120 });
+      }
+
+      const tl = gsap.timeline({
+        paused: true,
+        onUpdate: ensureTick,
+        onComplete: () => {
+          introRunning = false;
+          ensureTick();
+        },
+      });
+      tl.to(intro, { dot: 1, duration: 0.9, ease: 'elastic.out(1, 0.5)' }, 0)
+        .to(intro, { t: 1, duration: 1.9, ease: 'none' }, 0.3)
+        .call(markIntroChromeReady, [], 1.15)
+        .to(intro, { ui: 1, duration: 0.9, ease: EASE.out }, 1.3);
+      if (subtitleSplit) {
+        tl.to(
+          subtitleSplit.words,
+          { yPercent: 0, duration: 1.1, stagger: 0.035, ease: EASE.text },
+          1.1
+        );
+      }
+      introTl = tl;
+
+      // Start once the web font is in (so the name samples the right glyphs), but never stall
+      let started = false;
+      const startIntro = () => {
+        if (started || disposed) return;
+        started = true;
+        if (introStartTimer !== null) window.clearTimeout(introStartTimer);
+        tl.play();
+      };
+      introStartTimer = window.setTimeout(startIntro, 900);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => requestAnimationFrame(startIntro));
+      } else {
+        startIntro();
+      }
+    } else {
+      markIntroChromeReady();
     }
 
     let resizeTimer: number | null = null;
@@ -1472,6 +1590,9 @@ export function HeroDotMorph() {
 
     return () => {
       disposed = true;
+      introTl?.kill();
+      if (introStartTimer !== null) window.clearTimeout(introStartTimer);
+      subtitleSplit?.revert();
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       stage.removeEventListener('pointermove', onPointerMove);
       stage.removeEventListener('pointerleave', onPointerLeave);
@@ -1486,18 +1607,18 @@ export function HeroDotMorph() {
       <section
         id="hero"
         ref={sectionRef}
-        className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#F2F3EC] px-6 py-28 text-center text-[#171D1A]"
+        className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#000000] px-6 py-28 text-center text-[#F9F7F2]"
       >
-        <div className="editorial-grid pointer-events-none absolute inset-0 opacity-60" />
+        <HeroGlassBackground animate={false} />
         <div className="relative z-10">
-          <p className="font-mono-label mb-5 text-xs uppercase tracking-[0.24em] text-[#171D1A]/65">
+          <p className="font-mono-label mb-5 text-xs uppercase tracking-[0.24em] text-[#F9F7F2]/70">
             Automation &amp; Workflow Systems
           </p>
           <h1 className="font-display text-[clamp(3.2rem,10vw,8rem)] font-bold leading-[0.95] tracking-[-0.04em]">
             {PORTFOLIO_PROFILE.name}
             <span
               aria-hidden="true"
-              className="ml-[0.06em] inline-block h-[0.16em] w-[0.16em] rounded-full bg-[#B5D83D] align-baseline"
+              className="ml-[0.06em] inline-block h-[0.16em] w-[0.16em] rounded-full bg-[#3C554E] align-baseline"
             />
             <span className="sr-only">.</span>
           </h1>
@@ -1505,7 +1626,7 @@ export function HeroDotMorph() {
             <p className="font-display text-3xl font-semibold tracking-tight sm:text-5xl">
               {PORTFOLIO_PROFILE.hero.revealOne}
             </p>
-            <p className="font-display text-2xl font-medium tracking-tight text-[#171D1A]/70 sm:text-4xl">
+            <p className="font-display text-2xl font-medium tracking-tight text-[#F9F7F2]/75 sm:text-4xl">
               {PORTFOLIO_PROFILE.hero.revealTwo}
             </p>
           </div>
@@ -1518,19 +1639,19 @@ export function HeroDotMorph() {
     <section
       id="hero"
       ref={sectionRef}
-      className="relative w-full bg-[#F2F3EC]"
+      className="relative w-full bg-[#000000]"
       aria-label="Hero Dot-to-Particles-to-Text Transformation"
     >
       <div
         ref={stageRef}
-        className="relative h-[100svh] w-full overflow-hidden bg-[#F2F3EC] text-[#171D1A]"
+        className="relative h-[100svh] w-full overflow-hidden bg-[#000000] text-[#F9F7F2]"
       >
-        <div className="editorial-grid pointer-events-none absolute inset-0 opacity-60" />
+        <HeroGlassBackground />
 
         <div className="relative z-10 flex h-full w-full flex-col items-center justify-center px-6 text-center">
           <h1
             ref={h1Ref}
-            className="font-display pointer-events-none select-none opacity-0 text-[clamp(3.1rem,11.5vw,9.5rem)] font-bold leading-[0.95] tracking-[-0.045em] text-[#171D1A]"
+            className="font-display pointer-events-none select-none opacity-0 text-[clamp(3.1rem,11.5vw,9.5rem)] font-bold leading-[0.95] tracking-[-0.045em] text-[#F9F7F2]"
           >
             {PORTFOLIO_PROFILE.name}
             <span
@@ -1542,7 +1663,7 @@ export function HeroDotMorph() {
 
           <p
             ref={subtitleRef}
-            className="pointer-events-none mt-6 max-w-md text-sm font-normal tracking-tight text-[#171D1A]/70 sm:text-base"
+            className="pointer-events-none mt-6 max-w-md text-sm font-normal tracking-tight text-[#F9F7F2]/75 sm:text-base"
           >
             {PORTFOLIO_PROFILE.centralIdea}
           </p>
@@ -1555,19 +1676,19 @@ export function HeroDotMorph() {
 
         <div
           ref={hintRef}
-          className="pointer-events-none absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2 text-[#171D1A]/70"
+          className="pointer-events-none absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5 rounded-2xl border border-[#F9F7F2]/15 bg-[#000000]/40 px-4 py-2 text-[#F9F7F2] backdrop-blur-md"
         >
-          <span className="font-mono-label text-[10px] uppercase tracking-[0.26em]">
+          <span className="font-mono-label whitespace-nowrap text-[10px] uppercase tracking-[0.26em]">
             Scroll to see my work.
           </span>
-          <ArrowDown className="h-3.5 w-3.5 animate-bounce text-[#171D1A]" />
+          <ArrowDown className="h-3.5 w-3.5 animate-bounce text-[#F9F7F2]" />
         </div>
 
         <div className="pointer-events-none absolute bottom-6 left-1/2 z-30 w-36 -translate-x-1/2">
-          <div className="h-[2px] w-full overflow-hidden rounded-full bg-[#171D1A]/15">
+          <div className="h-[2px] w-full overflow-hidden rounded-full bg-[#000000]/30">
             <div
               ref={progressBarRef}
-              className="h-full w-full origin-left scale-x-0 bg-[#B5D83D] will-change-transform"
+              className="h-full w-full origin-left scale-x-0 bg-[#F9F7F2] will-change-transform"
             />
           </div>
         </div>

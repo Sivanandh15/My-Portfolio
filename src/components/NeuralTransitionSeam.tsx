@@ -6,9 +6,11 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface NeuralTransitionSeamProps {
   direction: 'to-dark' | 'to-light';
+  /** Which dark surface the seam meets: forest (#0C2B22) or black (#000000). */
+  darkTone?: 'forest' | 'black';
 }
 
-export function NeuralTransitionSeam({ direction }: NeuralTransitionSeamProps) {
+export function NeuralTransitionSeam({ direction, darkTone = 'forest' }: NeuralTransitionSeamProps) {
   const seamRef = useRef<HTMLDivElement>(null);
   const accentRef = useRef<HTMLDivElement>(null);
 
@@ -40,10 +42,11 @@ export function NeuralTransitionSeam({ direction }: NeuralTransitionSeamProps) {
   }, []);
 
   const isToDark = direction === 'to-dark';
-  const topBg = isToDark ? 'bg-[#F2F3EC]' : 'bg-[#171D1A]';
-  const bottomBg = isToDark ? 'bg-[#171D1A]' : 'bg-[#F2F3EC]';
-  const tickColor = isToDark ? 'bg-[#171D1A]/20' : 'bg-[#F2F3EC]/20';
-  const bottomTickColor = isToDark ? 'bg-[#F2F3EC]/20' : 'bg-[#171D1A]/20';
+  const darkBg = darkTone === 'black' ? 'bg-[#000000]' : 'bg-[#0C2B22]';
+  const topBg = isToDark ? 'bg-[#F9F7F2]' : darkBg;
+  const bottomBg = isToDark ? darkBg : 'bg-[#F9F7F2]';
+  const tickColor = isToDark ? 'bg-[#0C2B22]/20' : 'bg-[#F9F7F2]/20';
+  const bottomTickColor = isToDark ? 'bg-[#F9F7F2]/20' : 'bg-[#0C2B22]/20';
 
   return (
     <div
@@ -60,12 +63,12 @@ export function NeuralTransitionSeam({ direction }: NeuralTransitionSeamProps) {
         </div>
       </div>
 
-      {/* Crisp 1px architectural boundary with centered #B5D83D accent bar */}
-      <div className={`relative h-px w-full ${isToDark ? 'bg-[#171D1A]/15' : 'bg-[#F2F3EC]/15'}`}>
+      {/* Crisp 1px architectural boundary with centered sage (#3C554E) accent bar */}
+      <div className={`relative h-px w-full ${isToDark ? 'bg-[#0C2B22]/15' : 'bg-[#F9F7F2]/15'}`}>
         <div className="mx-auto flex h-full max-w-6xl items-center justify-center px-6 sm:px-10">
           <div
             ref={accentRef}
-            className="h-[2px] w-24 origin-center bg-[#B5D83D] sm:w-36"
+            className="h-[2px] w-24 origin-center bg-[#3C554E] sm:w-36"
           />
         </div>
       </div>

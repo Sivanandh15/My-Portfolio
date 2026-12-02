@@ -1,8 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-gsap.registerPlugin(ScrollTrigger);
+import { gsap, ScrollTrigger, EASE, prefersReducedMotion } from '../lib/motion';
 
 interface RevealOptions {
   /** CSS selector(s) inside container to animate individually when entering viewport */
@@ -13,9 +10,11 @@ interface RevealOptions {
 }
 
 /**
- * Reliable GSAP ScrollTrigger reveal hook for elements below pinned sections.
- * Triggers per-element at `top 92%` and includes an IntersectionObserver safety net
- * so no section can remain stuck at opacity: 0 during fast scrolls or nav jumps.
+ * Batched GSAP ScrollTrigger reveal for elements below pinned sections.
+ * Elements that cross the start line together are grouped by ScrollTrigger.batch and
+ * cascade with a short stagger, so a row of items flows in rather than popping at once.
+ * An IntersectionObserver safety net guarantees nothing stays at opacity: 0 after
+ * fast scrolls or nav jumps.
  */
 export function useScrollReveal(
   containerRef: RefObject<HTMLElement | null>,
@@ -23,19 +22,15 @@ export function useScrollReveal(
 ) {
   const {
     selector = '[data-reveal]',
-    y = 28,
-    duration = 0.75,
+    y = 34,
+    duration = 0.9,
     start = 'top 92%',
   } = options;
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-
-    const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion()) return;
 
     const elements = Array.from(
       container.querySelectorAll<HTMLElement>(selector)
@@ -43,80 +38,64 @@ export function useScrollReveal(
     if (elements.length === 0) return;
 
     const revealed = new WeakSet<HTMLElement>();
+    const delayOf = (el: HTMLElement) => Number(el.dataset.revealDelay || '0');
 
-    const ctx = gsap.context(() => {
-      elements.forEach((el) => {
-        const delayAttr = Number(el.dataset.revealDelay || '0');
+    const ctx = gsap.context(() => {});
 
-        // If element is already above or inside the viewport on setup, reveal immediately
-        const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.95) {
-          revealed.add(el);
-          gsap.fromTo(
-            el,
-            { y: 18, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.6,
-              delay: delayAttr,
-              ease: 'power3.out',
-              clearProps: 'transform,opacity',
-            }
-          );
-          return;
-        }
-
-        gsap.set(el, { y, opacity: 0 });
-
-        ScrollTrigger.create({
-          trigger: el,
-          start,
-          once: true,
-          invalidateOnRefresh: true,
-          onEnter: () => {
-            if (revealed.has(el)) return;
-            revealed.add(el);
-            gsap.to(el, {
-              y: 0,
-              opacity: 1,
-              duration,
-              delay: delayAttr,
-              ease: 'power3.out',
-              clearProps: 'transform,opacity',
-            });
-          },
+    const reveal = (batch: HTMLElement[], stagger = 0.09) => {
+      const fresh = batch.filter((el) => !revealed.has(el));
+      if (fresh.length === 0) return;
+      fresh.forEach((el) => revealed.add(el));
+      ctx.add(() => {
+        gsap.to(fresh, {
+          y: 0,
+          opacity: 1,
+          duration,
+          ease: EASE.out,
+          stagger,
+          delay: (i: number) => delayOf(fresh[i]),
+          overwrite: 'auto',
+          clearProps: 'transform,opacity',
         });
       });
-    }, container);
+    };
 
-    // Safety IntersectionObserver in case user jumps rapidly past ScrollTrigger thresholds
+    ctx.add(() => {
+      gsap.set(elements, { y, opacity: 0 });
+
+      ScrollTrigger.batch(elements, {
+        start,
+        once: true,
+        interval: 0.08,
+        onEnter: (batch) => reveal(batch as HTMLElement[]),
+      });
+    });
+
+    // Safety IntersectionObserver in case user jumps rapidly past ScrollTrigger thresholds.
+    // It deliberately fires later than the batch (tighter margin + grace period) so the
+    // batch normally claims elements first and keeps its stagger.
+    const timers = new Set<number>();
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const el = entry.target as HTMLElement;
-            if (!revealed.has(el)) {
-              revealed.add(el);
-              gsap.to(el, {
-                y: 0,
-                opacity: 1,
-                duration: 0.65,
-                ease: 'power3.out',
-                clearProps: 'transform,opacity',
-              });
-            }
-            io.unobserve(el);
-          }
+          if (!entry.isIntersecting) return;
+          const el = entry.target as HTMLElement;
+          io.unobserve(el);
+          const t = window.setTimeout(() => {
+            timers.delete(t);
+            reveal([el], 0);
+          }, 320);
+          timers.add(t);
         });
       },
-      { threshold: 0.02, rootMargin: '0px 0px -4% 0px' }
+      { threshold: 0.02, rootMargin: '0px 0px -12% 0px' }
     );
 
     elements.forEach((el) => io.observe(el));
 
     return () => {
       io.disconnect();
+      timers.forEach((t) => window.clearTimeout(t));
       ctx.revert();
     };
   }, [containerRef, selector, y, duration, start]);

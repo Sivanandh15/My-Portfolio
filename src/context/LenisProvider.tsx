@@ -45,7 +45,8 @@ export function LenisProvider({ children }: LenisProviderProps) {
     const lenis = new Lenis({
       // Use frame-rate-independent lerp damping for continuous wheel/trackpad scroll
       // (omitting constructor duration/easing prevents resetting ease curves on every wheel tick)
-      lerp: 0.1,
+      // 0.085 glides a touch longer than the 0.1 default without feeling floaty
+      lerp: 0.085,
       smoothWheel: true,
       wheelMultiplier: 1.0,
       touchMultiplier: 1.4,

@@ -68,11 +68,11 @@ export const PORTFOLIO_PROFILE = {
     headline: 'Got a task that eats your week?',
     subcopy:
       "Tell me what it is. I'll tell you honestly whether it can be automated.",
-    email: 'sivanandh15e04@gmail.com',
-    linkedinUrl: 'https://www.linkedin.com/in/sivanandh-e-937713251/',
-    linkedinLabel: 'linkedin.com/in/sivanandh-e-937713251',
-    githubUrl: 'https://github.com/Sivanandh15',
-    githubLabel: 'github.com/Sivanandh15',
+    email: 'hello@sivanandh.example',
+    linkedinUrl: 'https://linkedin.com/in/your-handle',
+    linkedinLabel: 'linkedin.com/in/your-handle',
+    githubUrl: 'https://github.com/your-handle',
+    githubLabel: 'github.com/your-handle',
   },
 };
 

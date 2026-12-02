@@ -68,7 +68,7 @@ export function AboutSection() {
               cursor.setAttribute('aria-hidden', 'true');
               cursor.textContent = '|';
               cursor.style.cssText =
-                'color: #B5D83D; font-weight: 400; display: inline-block; vertical-align: top; margin-left: 2px;';
+                'color: #3C554E; font-weight: 400; display: inline-block; vertical-align: top; margin-left: 2px;';
               anchor.parentNode?.insertBefore(cursor, anchor.nextSibling);
               cursorEl = cursor;
 
@@ -192,17 +192,17 @@ export function AboutSection() {
     <section
       id="about"
       ref={sectionRef}
-      className="relative overflow-hidden bg-[#F2F3EC] px-6 py-20 text-[#171D1A] sm:px-10 sm:py-28 lg:py-32"
+      className="relative overflow-hidden bg-[#F9F7F2] px-6 py-20 text-[#0C2B22] sm:px-10 sm:py-28 lg:py-32"
     >
       <div className="editorial-grid pointer-events-none absolute inset-0 opacity-45" />
 
       <div className="relative z-10 mx-auto max-w-6xl">
-        <div className="grid gap-10 border-t border-[#171D1A]/12 pt-12 md:grid-cols-12 md:gap-12 md:pt-14">
+        <div className="grid gap-10 border-t border-[#0C2B22]/12 pt-12 md:grid-cols-12 md:gap-12 md:pt-14">
           <div className="md:col-span-4">
             <div ref={eyebrowRef}>
               <div data-reveal className="flex items-center gap-2.5">
-                <span className="h-2 w-2 rounded-full bg-[#B5D83D] ring-1 ring-[#171D1A]/20" />
-                <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#171D1A]/65">
+                <span className="h-2 w-2 rounded-full bg-[#3C554E] ring-1 ring-[#0C2B22]/20" />
+                <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#0C2B22]/65">
                   {PORTFOLIO_PROFILE.about.eyebrow}
                 </span>
               </div>
@@ -212,34 +212,34 @@ export function AboutSection() {
           <div className="md:col-span-8">
             <h2
               ref={headlineRef}
-              className="font-display text-[clamp(2.1rem,5vw,4.25rem)] font-bold leading-[1.03] tracking-[-0.035em] text-[#171D1A]"
+              className="font-display text-[clamp(2.1rem,5vw,4.25rem)] font-bold leading-[1.03] tracking-[-0.035em] text-[#0C2B22]"
             >
               {PORTFOLIO_PROFILE.about.headline}
             </h2>
 
             <p
               ref={descRef}
-              className="mt-8 max-w-2xl text-lg font-normal leading-relaxed text-[#171D1A]/80 sm:text-xl sm:leading-relaxed"
+              className="mt-8 max-w-2xl text-lg font-normal leading-relaxed text-[#0C2B22]/80 sm:text-xl sm:leading-relaxed"
             >
               {PORTFOLIO_PROFILE.about.description}
             </p>
 
             <div
               ref={pillsRef}
-              className="mt-12 flex flex-wrap items-center gap-3 border-t border-[#171D1A]/12 pt-8 text-sm text-[#171D1A]/75"
+              className="mt-12 flex flex-wrap items-center gap-3 border-t border-[#0C2B22]/12 pt-8 text-sm text-[#0C2B22]/75"
             >
               <span
                 data-about-pill
-                className="inline-flex items-center gap-2.5 rounded-full border border-[#171D1A]/12 bg-white px-4 py-2 font-mono-label text-[11px] uppercase tracking-[0.16em] shadow-xs"
+                className="inline-flex items-center gap-2.5 rounded-full border border-[#0C2B22]/12 bg-[#F9F7F2] px-4 py-2 font-mono-label text-[11px] uppercase tracking-[0.16em] shadow-xs"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#171D1A]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#0C2B22]" />
                 Focus: Clarity over clutter
               </span>
               <span
                 data-about-pill
-                className="inline-flex items-center gap-2.5 rounded-full border border-[#171D1A]/15 bg-[#171D1A] px-4 py-2 font-mono-label text-[11px] uppercase tracking-[0.16em] text-[#F2F3EC] shadow-xs"
+                className="inline-flex items-center gap-2.5 rounded-full border border-[#0C2B22]/15 bg-[#0C2B22] px-4 py-2 font-mono-label text-[11px] uppercase tracking-[0.16em] text-[#F9F7F2] shadow-xs"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#B5D83D] dot-breathe" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F9F7F2] dot-breathe" />
                 Systems built to run quietly
               </span>
             </div>
