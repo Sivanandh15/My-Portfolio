@@ -231,10 +231,18 @@ void main() {
   float entryFade = smoothstep(strandEntryStart, strandEntryStart + entrySpanT, t);
   alpha *= entryFade;
 
-  // Past the contact section the head has already run off the page, so keep that last stretch lit:
-  // the strands read as flowing on through the footer rather than fading to a ghost
-  float footerGlow = smoothstep(uFlowEndT - 0.05, uFlowEndT + 0.03, t);
-  alpha = max(alpha, baseAlpha * 0.8 * footerGlow);
+  if (isMobile > 0.5) {
+    // On mobile, fade filaments out smoothly before the footer so contact links stay unobstructed
+    float exitSpanT = clamp(240.0 / spanPx, 0.015, 0.085);
+    float strandExitEnd = 1.0 - seed2 * exitSpanT * 0.45;
+    float exitFade = 1.0 - smoothstep(strandExitEnd - exitSpanT, strandExitEnd, t);
+    alpha *= exitFade;
+  } else {
+    // Past the contact section the head has already run off the page, so keep that last stretch lit:
+    // the strands read as flowing on through the footer rather than fading to a ghost
+    float footerGlow = smoothstep(uFlowEndT - 0.05, uFlowEndT + 0.03, t);
+    alpha = max(alpha, baseAlpha * 0.8 * footerGlow);
+  }
 
   float ndcX = (finalScreen.x / uViewport.x) * 2.0 - 1.0;
   float ndcY = 1.0 - (finalScreen.y / uViewport.y) * 2.0;
@@ -515,12 +523,22 @@ export function ScrollLightStream({ containerRef }: ScrollLightStreamProps) {
         });
       }
 
+      const contactEl = document.getElementById('contact');
+      const contactTop = contactEl
+        ? contactEl.getBoundingClientRect().top - containerRect.top
+        : containerRect.height;
+
+      const isMobileLayout = viewW < 640;
       const startY = Math.max(120, aboutTop - 48);
-      const flowEndY = anchors[anchors.length - 1] + 100;
-      // Carry the strands through the footer and off the bottom of the page, so the stream flows away
-      // instead of pinching shut at the top of the contact section
       const docBottom = containerRect.height;
-      const endY = Math.max(flowEndY + 400, docBottom + viewH * 1.1);
+      // On mobile alone, end the stream cleanly before the footer so its links remain unobstructed
+      const flowEndY = isMobileLayout
+        ? Math.max(startY + 400, contactTop - 20)
+        : anchors[anchors.length - 1] + 100;
+      // On desktop, carry strands through the footer and off the bottom of the page
+      const endY = isMobileLayout
+        ? flowEndY
+        : Math.max(flowEndY + 400, docBottom + viewH * 1.1);
       const maxScroll = Math.max(
         0,
         document.documentElement.scrollHeight - window.innerHeight
