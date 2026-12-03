@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { PORTFOLIO_PROFILE } from '../data/portfolioData';
 import { useScrollReveal } from '../utils/useScrollReveal';
+import { AskAICard } from './AskAICard';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -243,6 +244,8 @@ export function AboutSection() {
                 Systems built to run quietly
               </span>
             </div>
+
+            <AskAICard />
           </div>
         </div>
       </div>

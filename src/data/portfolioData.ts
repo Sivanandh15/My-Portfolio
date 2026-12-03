@@ -53,6 +53,7 @@ export interface TechCategory {
 
 export const PORTFOLIO_PROFILE = {
   name: 'Sivanandh',
+  siteUrl: 'https://siva-portfolio-one-plum.vercel.app/',
   centralIdea: 'I build automations that take repetitive work off your plate.',
   hero: {
     revealOne: 'I automate the repetitive.',
@@ -326,3 +327,25 @@ export const TECH_CATEGORIES: TechCategory[] = [
     ],
   },
 ];
+
+/** Builds a concise, pre-loaded context prompt about Sivanandh for external AI chats. */
+export function buildAskAiContextPrompt(): string {
+  const trimDot = (text: string) => text.replace(/\.+$/, '');
+  const services = SERVICES.map((s) => `${s.title} (${trimDot(s.description)})`).join('; ');
+  const workflows = PROJECT_CONCEPTS.map((w) => `${w.title} - ${trimDot(w.solution)}`).join('; ');
+  const approach = APPROACH_TRANSFORMS.map((a) => `${a.before} (${trimDot(a.after)})`).join(' -> ');
+  const tools = TECH_CATEGORIES.flatMap((c) =>
+    c.items.map((i) => (i.note ? `${i.name} [${i.note}]` : i.name))
+  ).join(', ');
+
+  return [
+    `Check and analyze ${PORTFOLIO_PROFILE.name}'s portfolio website at ${PORTFOLIO_PROFILE.siteUrl} so you can answer my questions about his work, services, or how we can work together.`,
+    `Note: The site is a client-rendered app, so if you cannot load its dynamic content directly, use this verified summary from the site:`,
+    `About: ${PORTFOLIO_PROFILE.about.headline} ${PORTFOLIO_PROFILE.about.description} Principles: Clarity over clutter; systems built to run quietly.`,
+    `Services: ${services}.`,
+    `Workflows: ${workflows}.`,
+    `Approach: ${approach}.`,
+    `Tools: ${tools}.`,
+    `Briefly confirm you've reviewed ${PORTFOLIO_PROFILE.name}'s portfolio and ask what I'd like to know.`,
+  ].join('\n\n');
+}
