@@ -235,13 +235,18 @@ export function ContactSection() {
     }
   };
 
+  const emailSubject = 'Automation Inquiry';
+  const emailBody = taskIdea
+    ? `Hi Sivanandh,\n\nHere is a repetitive workflow I'd like to automate:\n${taskIdea}\n`
+    : 'Hi Sivanandh,\n\nI would love to connect regarding an automation idea.\n';
+
   const mailtoHref = `mailto:${PORTFOLIO_PROFILE.contact.email}?subject=${encodeURIComponent(
-    'Automation Inquiry'
-  )}&body=${encodeURIComponent(
-    taskIdea
-      ? `Hi Sivanandh,\n\nHere is a repetitive workflow I'd like to automate:\n${taskIdea}\n`
-      : 'Hi Sivanandh,\n\nI would love to connect regarding an automation idea.\n'
-  )}`;
+    emailSubject
+  )}&body=${encodeURIComponent(emailBody)}`;
+
+  const gmailHref = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    PORTFOLIO_PROFILE.contact.email
+  )}&su=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
 
   const wordmarkChars = Array.from(PORTFOLIO_PROFILE.name);
 
@@ -343,16 +348,28 @@ export function ContactSection() {
                   />
                   <div data-composer-row className="mt-4 flex flex-wrap items-center justify-between gap-3">
                     <span className="font-mono-label text-[11px] text-[#F9F7F2]/55">
-                      Opens your default mail client
+                      Open with Gmail or your mail app
                     </span>
-                    <a
-                      href={mailtoHref}
-                      data-magnetic="0.3"
-                      className="inline-flex items-center gap-2 rounded-full bg-[#F9F7F2] px-5 py-2.5 text-xs font-semibold text-[#0C2B22] transition-colors hover:bg-[#3C554E] hover:text-[#F9F7F2]"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      <span>Open Email Draft</span>
-                    </a>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={mailtoHref}
+                        data-magnetic="0.2"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#F9F7F2]/25 px-4 py-2.5 text-xs font-medium text-[#F9F7F2]/85 transition-colors hover:border-[#F9F7F2] hover:text-[#F9F7F2]"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        <span>Mail App</span>
+                      </a>
+                      <a
+                        href={gmailHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        data-magnetic="0.3"
+                        className="inline-flex items-center gap-2 rounded-full bg-[#F9F7F2] px-5 py-2.5 text-xs font-semibold text-[#0C2B22] transition-colors hover:bg-[#3C554E] hover:text-[#F9F7F2]"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>Open in Gmail</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -394,7 +411,9 @@ export function ContactSection() {
               <ul className="mt-4 space-y-3">
                 <li>
                   <a
-                    href={`mailto:${PORTFOLIO_PROFILE.contact.email}`}
+                    href={gmailHref}
+                    target="_blank"
+                    rel="noreferrer"
                     className="group flex items-center justify-between gap-2 border-b border-[#F9F7F2]/10 pb-2 text-sm text-[#F9F7F2]/85 transition-colors hover:border-[#F9F7F2]/50 hover:text-[#F9F7F2]"
                   >
                     <span className="truncate font-medium">Email</span>
