@@ -1,6 +1,7 @@
 import { type ComponentType, type PointerEvent as ReactPointerEvent, type SVGProps, useEffect, useMemo, useRef } from 'react';
 import { buildAskAiContextPrompt, PORTFOLIO_PROFILE } from '../data/portfolioData';
 import { EASE, gsap, prefersReducedMotion, ScrollTrigger } from '../lib/motion';
+import { triggerCtaTextFeedback } from '../utils/ctaTextFeedback';
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -175,7 +176,7 @@ export function AskAICard() {
 
         <div className="relative z-10">
           <h3 className="font-display text-[1.45rem] font-medium leading-tight tracking-[-0.025em] text-[#0C2B22] sm:text-[1.75rem]">
-            Have questions? Ask AI
+            Interrogate my stack with AI
           </h3>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -188,10 +189,20 @@ export function AskAICard() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={ariaLabel}
+                onPointerUp={(e) =>
+                  triggerCtaTextFeedback(e, {
+                    activeLabel: 'Opening',
+                    doneLabel: 'Opened!',
+                    restLabel: label,
+                  })
+                }
                 className="group/pill inline-flex items-center gap-2.5 rounded-full border border-[#0C2B22]/[0.09] bg-white px-5 py-2.5 text-[#0C2B22] shadow-[0_2px_10px_-2px_rgba(12,43,34,0.08),0_1px_2px_rgba(12,43,34,0.04)] transition-[transform,border-color,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#0C2B22]/25 hover:bg-white hover:shadow-[0_10px_24px_-8px_rgba(12,43,34,0.16)] active:scale-[0.98] sm:py-3"
               >
                 <Icon className="h-[18px] w-[18px] shrink-0 text-[#0C2B22] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/pill:scale-110" />
-                <span className="font-mono-label text-[11px] font-medium uppercase tracking-[0.14em] text-[#0C2B22] sm:text-xs">
+                <span
+                  data-cta-text
+                  className="font-mono-label text-[11px] font-medium uppercase tracking-[0.14em] text-[#0C2B22] sm:text-xs"
+                >
                   {label}
                 </span>
               </a>
@@ -199,7 +210,7 @@ export function AskAICard() {
           </div>
 
           <p className="mt-5 max-w-[30rem] text-sm leading-relaxed text-[#0C2B22]/65 sm:text-[15px]">
-            Opens a new chat in the LLM, pre-loaded with context about {PORTFOLIO_PROFILE.name}. Ask it anything.
+            Launch a pre-briefed session in Claude or ChatGPT loaded with {PORTFOLIO_PROFILE.name}&apos;s system blueprints, stack, and architecture notes.
           </p>
         </div>
       </div>

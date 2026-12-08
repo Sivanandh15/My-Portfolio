@@ -150,14 +150,14 @@ export function ServicesSection() {
             <div data-reveal className="mb-3 flex items-center gap-2.5">
               <span className="h-2 w-2 rounded-full bg-[#3C554E] ring-1 ring-[#0C2B22]/20" />
               <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#0C2B22]/65">
-                02 / What I Do
+                02 / Capabilities
               </span>
             </div>
             <h2
               ref={titleRef}
               className="font-display text-[clamp(1.9rem,4vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.03em]"
             >
-              What I do
+              Core systems
             </h2>
           </div>
         </div>

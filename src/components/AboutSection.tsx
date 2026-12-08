@@ -234,14 +234,14 @@ export function AboutSection() {
                 className="inline-flex items-center gap-2.5 rounded-full border border-[#0C2B22]/12 bg-[#F9F7F2] px-4 py-2 font-mono-label text-[11px] uppercase tracking-[0.16em] shadow-xs"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0C2B22]" />
-                Focus: Clarity over clutter
+                Architecture: Deterministic + LLM
               </span>
               <span
                 data-about-pill
                 className="inline-flex items-center gap-2.5 rounded-full border border-[#0C2B22]/15 bg-[#0C2B22] px-4 py-2 font-mono-label text-[11px] uppercase tracking-[0.16em] text-[#F9F7F2] shadow-xs"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#F9F7F2] dot-breathe" />
-                Systems built to run quietly
+                Production-Ready &amp; Auditable
               </span>
             </div>
 

@@ -21,6 +21,10 @@ import {
 } from 'lucide-react';
 import { PROJECT_CONCEPTS, type ProjectConcept } from '../data/portfolioData';
 import { useScrollReveal } from '../utils/useScrollReveal';
+import {
+  isCtaTextFeedbackActive,
+  triggerCtaTextFeedback,
+} from '../utils/ctaTextFeedback';
 import { useLenisScroll } from '../hooks/useLenisScroll';
 import { ProjectDetailModal } from './ProjectDetailModal';
 import { ProjectNeuralAccent } from './ProjectNeuralAccent';
@@ -33,6 +37,85 @@ gsap.registerPlugin(
   SplitText
 );
 
+function SimulatorConnector({ conn }: { conn: '1' | '2' }) {
+  const mobileD =
+    conn === '1'
+      ? 'M 18 2 L 18 11 Q 18 17 12 20 Q 8 24 12 28 Q 18 31 18 37 L 18 46'
+      : 'M 18 2 L 18 11 Q 18 17 24 20 Q 28 24 24 28 Q 18 31 18 37 L 18 46';
+  const desktopD =
+    conn === '1'
+      ? 'M 2 18 L 16 18 Q 24 18 28 11 Q 34 5 40 11 Q 44 18 52 18 L 66 18'
+      : 'M 2 18 L 16 18 Q 24 18 28 25 Q 34 31 40 25 Q 44 18 52 18 L 66 18';
+
+  return (
+    <div className="flex items-center justify-center py-0.5 lg:px-0.5">
+      {/* Mobile vertical SVG circuit */}
+      <svg
+        data-conn={conn}
+        data-mode="mobile"
+        viewBox="0 0 36 48"
+        className="h-12 w-9 overflow-visible lg:hidden"
+        aria-hidden="true"
+      >
+        <path
+          d={mobileD}
+          fill="none"
+          stroke="rgba(184,200,192,0.18)"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <path
+          data-circuit-trace
+          d={mobileD}
+          fill="none"
+          stroke="var(--color-signal, #B8C8C0)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        <circle cx="18" cy="2" r="2.2" fill="#061510" stroke="var(--color-signal, #B8C8C0)" strokeWidth="1.2" />
+        <circle cx="18" cy="46" r="2.2" fill="#061510" stroke="var(--color-signal, #B8C8C0)" strokeWidth="1.2" />
+        <g data-circuit-orb opacity="0">
+          <circle r="7.5" fill="rgba(184,200,192,0.3)" />
+          <circle r="3.4" fill="var(--color-signal, #B8C8C0)" />
+          <circle r="1.4" fill="#F9F7F2" />
+        </g>
+      </svg>
+
+      {/* Desktop horizontal SVG circuit */}
+      <svg
+        data-conn={conn}
+        data-mode="desktop"
+        viewBox="0 0 68 36"
+        className="hidden h-9 w-16 overflow-visible lg:block"
+        aria-hidden="true"
+      >
+        <path
+          d={desktopD}
+          fill="none"
+          stroke="rgba(184,200,192,0.18)"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <path
+          data-circuit-trace
+          d={desktopD}
+          fill="none"
+          stroke="var(--color-signal, #B8C8C0)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        <circle cx="2" cy="18" r="2.2" fill="#061510" stroke="var(--color-signal, #B8C8C0)" strokeWidth="1.2" />
+        <circle cx="66" cy="18" r="2.2" fill="#061510" stroke="var(--color-signal, #B8C8C0)" strokeWidth="1.2" />
+        <g data-circuit-orb opacity="0">
+          <circle r="7.5" fill="rgba(184,200,192,0.3)" />
+          <circle r="3.4" fill="var(--color-signal, #B8C8C0)" />
+          <circle r="1.4" fill="#F9F7F2" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 export function SelectedWorkSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -43,6 +126,7 @@ export function SelectedWorkSection() {
   const pillIndicatorRef = useRef<HTMLSpanElement>(null);
   const pillBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const checkIconRef = useRef<SVGSVGElement>(null);
+  const simBtnLabelRef = useRef<HTMLSpanElement>(null);
   const simTlRef = useRef<gsap.core.Timeline | null>(null);
 
   const deckPinRef = useRef<HTMLDivElement>(null);
@@ -426,20 +510,26 @@ export function SelectedWorkSection() {
 
   // Sliding active pill indicator for concept selector
   useEffect(() => {
+    const wrap = pillsWrapRef.current;
     const indicator = pillIndicatorRef.current;
     const btn = pillBtnRefs.current[activeConcept.id];
-    if (!indicator || !btn) return;
+    if (!wrap || !indicator || !btn) return;
 
+    let cancelled = false;
     const prefersReducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
     const updateIndicator = (immediate = false) => {
+      if (cancelled) return;
+      const btnRect = btn.getBoundingClientRect();
+      if (btn.offsetWidth === 0 && btnRect.width === 0) return;
+
       const target = {
         x: btn.offsetLeft,
         y: btn.offsetTop,
-        width: btn.offsetWidth,
-        height: btn.offsetHeight,
+        width: Math.max(btn.offsetWidth, Math.ceil(btnRect.width)),
+        height: Math.max(btn.offsetHeight, Math.ceil(btnRect.height)),
         opacity: 1,
       };
       if (immediate || prefersReducedMotion) {
@@ -454,10 +544,24 @@ export function SelectedWorkSection() {
       }
     };
 
-    updateIndicator(false);
+    const isInitialReveal =
+      Number.parseFloat(getComputedStyle(indicator).opacity || '0') < 0.05;
+    updateIndicator(isInitialReveal);
+
+    // Re-sync after async webfonts (Geist Mono) finish loading or layout resizes
+    if ('fonts' in document) {
+      void document.fonts.ready.then(() => updateIndicator(true));
+    }
+
+    const ro = new ResizeObserver(() => updateIndicator(true));
+    ro.observe(btn);
+    ro.observe(wrap);
+
     const onResize = () => updateIndicator(true);
     window.addEventListener('resize', onResize);
     return () => {
+      cancelled = true;
+      ro.disconnect();
       window.removeEventListener('resize', onResize);
       gsap.killTweensOf(indicator);
     };
@@ -739,18 +843,24 @@ export function SelectedWorkSection() {
 
   const handleCtaPointerEnter = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const spanEl = e.currentTarget.querySelector('span');
-    if (!spanEl) return;
+    const spanEl = e.currentTarget.querySelector<HTMLElement>('[data-cta-text]') ?? e.currentTarget.querySelector('span');
+    if (!spanEl || isCtaTextFeedbackActive(spanEl)) return;
     gsap.to(spanEl, {
       duration: 0.4,
       overwrite: 'auto',
       scrambleText: {
-        text: 'View Project Details',
+        text: 'Inspect Blueprint',
         chars: '01_/→',
         speed: 0.7,
       },
     });
   };
+
+  useEffect(() => {
+    const labelEl = simBtnLabelRef.current;
+    if (!labelEl || isCtaTextFeedbackActive(labelEl)) return;
+    labelEl.textContent = simStage === 2 ? 'Replay Flow' : 'Simulate Flow';
+  }, [simStage]);
 
   const handleCtaPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType !== 'mouse') return;
@@ -795,16 +905,18 @@ export function SelectedWorkSection() {
         >
           <div>
             <div className="mb-3 flex items-center gap-2.5">
-              <span className="h-2 w-2 rounded-full bg-[#F9F7F2]" />
-              <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#F9F7F2]/65">
-                03 / Selected Work
+              <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-signal/30 bg-signal/10">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F9F7F2]" />
+              </span>
+              <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-signal/85">
+                03 / Selected Systems
               </span>
             </div>
             <h2
               ref={titleRef}
               className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.03em]"
             >
-              Workflows I build
+              Production blueprints
             </h2>
           </div>
         </div>
@@ -814,15 +926,32 @@ export function SelectedWorkSection() {
           ref={simulatorRef}
           data-reveal
           data-reveal-delay="0.06"
-          className="mt-12 rounded-3xl border border-[#F9F7F2]/12 bg-[#1A382F]/95 p-6 sm:p-8"
+          className="relative mt-12 overflow-hidden rounded-[28px] border border-signal/20 bg-[#05120E]/95 p-6 shadow-2xl shadow-black/50 sm:p-8"
         >
-          <div className="flex flex-col justify-between gap-4 border-b border-[#F9F7F2]/12 pb-6 lg:flex-row lg:items-center">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-signal/45 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 68% 45% at 50% 0%, rgba(184,200,192,0.08), transparent 72%)',
+            }}
+          />
+
+          <div className="relative z-10 flex flex-col justify-between gap-4 border-b border-signal/15 pb-6 lg:flex-row lg:items-center">
             <div>
-              <span className="font-mono-label text-[11px] uppercase tracking-[0.2em] text-[#F9F7F2]">
-                Interactive Workflow Simulator
-              </span>
-              <h3 className="mt-1 font-display text-xl font-semibold tracking-tight text-[#F9F7F2]">
-                Manual Task → Automation Workflow → Completed Result
+              <div className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-signal dot-breathe" />
+                <span className="font-mono-label text-[11px] uppercase tracking-[0.2em] text-signal/90">
+                  Live Pipeline Simulator
+                </span>
+              </div>
+              <h3 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-[#F9F7F2]">
+                Legacy Bottleneck <span className="text-signal">→</span> Autonomous Pipeline{' '}
+                <span className="text-signal">→</span> Verified Output
               </h3>
             </div>
 
@@ -830,30 +959,34 @@ export function SelectedWorkSection() {
               <button
                 type="button"
                 data-magnetic="0.3"
+                onPointerUp={(e) =>
+                  triggerCtaTextFeedback(e, {
+                    activeLabel: 'Running',
+                    doneLabel: 'Done!',
+                    restLabel: 'Replay Flow',
+                  })
+                }
                 onClick={() => runSimulation()}
-                className="inline-flex items-center gap-2 rounded-full bg-[#F9F7F2] px-4 py-2 text-xs font-semibold text-[#0C2B22] transition-colors hover:bg-[#3C554E] hover:text-[#F9F7F2] active:scale-[0.98]"
+                className="inline-flex items-center gap-2 rounded-full border border-signal/45 bg-[#F9F7F2] px-4 py-2 text-xs font-semibold text-[#05120E] shadow-[0_0_20px_rgba(184,200,192,0.16)] transition-all hover:border-signal hover:bg-signal hover:text-[#05120E] active:scale-[0.98]"
               >
                 {simStage === 2 ? (
-                  <>
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Replay Flow
-                  </>
+                  <RotateCcw className="h-3.5 w-3.5" />
                 ) : (
-                  <>
-                    <Play className="h-3.5 w-3.5" />
-                    Simulate Flow
-                  </>
+                  <Play className="h-3.5 w-3.5" />
                 )}
+                <span ref={simBtnLabelRef} data-cta-text>
+                  Simulate Flow
+                </span>
               </button>
             </div>
           </div>
 
           {/* Concept Selector Pills with GSAP sliding active indicator */}
-          <div ref={pillsWrapRef} className="relative mt-5 flex flex-wrap gap-2">
+          <div ref={pillsWrapRef} className="relative z-10 mt-5 flex flex-wrap gap-2">
             <span
               ref={pillIndicatorRef}
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 rounded-full bg-[#F9F7F2] opacity-0 shadow-sm"
+              className="pointer-events-none absolute left-0 top-0 rounded-full bg-[#F9F7F2] opacity-0 shadow-[0_0_18px_rgba(184,200,192,0.3)]"
             />
             {PROJECT_CONCEPTS.map((concept) => {
               const isActive = concept.id === activeConcept.id;
@@ -868,10 +1001,10 @@ export function SelectedWorkSection() {
                     setActivePipelineId(concept.id);
                     requestAnimationFrame(() => runSimulation(concept));
                   }}
-                  className={`relative z-10 rounded-full px-3.5 py-1.5 font-mono-label text-xs transition-colors ${
+                  className={`relative z-10 whitespace-nowrap rounded-full border px-3.5 py-1.5 font-mono-label text-xs font-medium transition-colors ${
                     isActive
-                      ? 'font-medium text-[#0C2B22]'
-                      : 'border border-[#F9F7F2]/12 bg-[#F9F7F2]/5 text-[#F9F7F2]/65 hover:border-[#F9F7F2]/30 hover:text-[#F9F7F2]'
+                      ? 'border-transparent text-[#05120E]'
+                      : 'border-signal/15 bg-[#081A14]/90 text-[#F9F7F2]/65 hover:border-signal/35 hover:text-[#F9F7F2]'
                   }`}
                 >
                   {concept.index} · {concept.title}
@@ -881,24 +1014,30 @@ export function SelectedWorkSection() {
           </div>
 
           {/* 3-Node Pipeline Visualization with DrawSVG + MotionPath Circuit Conduits */}
-          <div className="mt-8 grid gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr] lg:items-center">
+          <div className="relative z-10 mt-8 grid gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr] lg:items-center">
             {/* Node 1: Manual Task */}
             <div
               onMouseEnter={handleNodeMouseEnter}
               onMouseLeave={handleNodeMouseLeave}
-              className={`rounded-2xl border p-5 transition-colors duration-500 ${
+              className={`relative overflow-hidden rounded-2xl border p-5 transition-all duration-500 ${
                 simStage === 0
-                  ? 'border-[#F9F7F2]/50 bg-[#F9F7F2]/10 shadow-lg shadow-black/20'
-                  : 'border-[#F9F7F2]/12 bg-[#071A14]/70'
+                  ? 'border-signal/55 bg-[#0B241C]/90 shadow-[0_0_24px_rgba(184,200,192,0.14)]'
+                  : 'border-signal/15 bg-[#061510]/85'
               }`}
             >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-signal/35 to-transparent"
+              />
               <div className="flex items-center justify-between">
                 <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#F9F7F2]/65">
                   01 · {activeConcept.workflow.manual.label}
                 </span>
                 <span
                   className={`h-2 w-2 rounded-full transition-colors ${
-                    simStage === 0 ? 'bg-[#F9F7F2]' : 'bg-[#F9F7F2]/30'
+                    simStage === 0
+                      ? 'bg-[#F9F7F2] shadow-[0_0_10px_rgba(249,247,242,0.7)]'
+                      : 'bg-[#F9F7F2]/25'
                   }`}
                 />
               </div>
@@ -909,104 +1048,49 @@ export function SelectedWorkSection() {
                     data-sim-manual-step
                     className="flex items-center gap-2.5"
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#F9F7F2]/45" />
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F9F7F2]/40" />
                     <span>{step}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            {/* Connector 1 -> 2 */}
-            <div className="flex items-center justify-center py-0.5 lg:px-0.5">
-              {/* Mobile vertical SVG circuit */}
-              <svg
-                data-conn="1"
-                data-mode="mobile"
-                viewBox="0 0 36 48"
-                className="h-12 w-9 overflow-visible lg:hidden"
-                aria-hidden="true"
-              >
-                <path
-                  d="M 18 2 C 6 16, 30 32, 18 46"
-                  fill="none"
-                  stroke="rgba(249,247,242,0.16)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  data-circuit-trace
-                  d="M 18 2 C 6 16, 30 32, 18 46"
-                  fill="none"
-                  stroke="#F9F7F2"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-                <g data-circuit-orb opacity="0">
-                  <circle r="7" fill="rgba(249,247,242,0.32)" />
-                  <circle r="3.2" fill="#F9F7F2" />
-                </g>
-              </svg>
-
-              {/* Desktop horizontal SVG circuit */}
-              <svg
-                data-conn="1"
-                data-mode="desktop"
-                viewBox="0 0 68 36"
-                className="hidden h-9 w-16 overflow-visible lg:block"
-                aria-hidden="true"
-              >
-                <path
-                  d="M 2 18 C 20 3, 48 33, 66 18"
-                  fill="none"
-                  stroke="rgba(249,247,242,0.16)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  data-circuit-trace
-                  d="M 2 18 C 20 3, 48 33, 66 18"
-                  fill="none"
-                  stroke="#F9F7F2"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-                <g data-circuit-orb opacity="0">
-                  <circle r="7" fill="rgba(249,247,242,0.32)" />
-                  <circle r="3.2" fill="#F9F7F2" />
-                </g>
-              </svg>
-            </div>
+            <SimulatorConnector conn="1" />
 
             {/* Node 2: Automation Workflow */}
             <div
               onMouseEnter={handleNodeMouseEnter}
               onMouseLeave={handleNodeMouseLeave}
-              className={`relative overflow-hidden rounded-2xl border p-5 transition-colors duration-500 ${
+              className={`relative overflow-hidden rounded-2xl border p-5 transition-all duration-500 ${
                 simStage === 1
-                  ? 'border-[#F9F7F2] bg-[#F9F7F2]/15 shadow-lg shadow-[#F9F7F2]/15'
-                  : 'border-[#F9F7F2]/35 bg-[#F9F7F2]/[0.06]'
+                  ? 'border-signal bg-[#0B241C] shadow-[0_0_28px_rgba(184,200,192,0.2)]'
+                  : 'border-signal/25 bg-[#061510]/90'
               }`}
             >
               <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-signal/55 to-transparent"
+              />
+              <div
                 data-sim-scanline
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#F9F7F2]/25 to-transparent opacity-0"
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-signal/22 to-transparent opacity-0"
               />
               <div className="relative z-10 flex items-center justify-between">
-                <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#F9F7F2]">
+                <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-signal">
                   02 · {activeConcept.workflow.automation.label}
                 </span>
                 <span
                   className={`h-2 w-2 rounded-full transition-all ${
                     simStage === 1
-                      ? 'scale-125 bg-[#F9F7F2] ring-4 ring-[#F9F7F2]/30'
-                      : 'bg-[#F9F7F2]/60'
+                      ? 'scale-125 bg-[#F9F7F2] shadow-[0_0_12px_rgba(249,247,242,0.75)] ring-4 ring-signal/25'
+                      : 'bg-signal/45'
                   }`}
                 />
               </div>
               <p
                 data-sim-engine
-                className="relative z-10 mt-2 font-mono-label text-xs text-[#F9F7F2]"
+                className="relative z-10 mt-2 inline-block rounded-md border border-signal/25 bg-signal/10 px-2 py-0.5 font-mono-label text-[11px] text-signal"
               >
                 {activeConcept.workflow.automation.engine}
               </p>
@@ -1019,7 +1103,7 @@ export function SelectedWorkSection() {
                   >
                     <span
                       data-sim-auto-dot
-                      className="h-1.5 w-1.5 rounded-full bg-[#F9F7F2]"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal"
                     />
                     <span>{step}</span>
                   </li>
@@ -1027,86 +1111,31 @@ export function SelectedWorkSection() {
               </ul>
             </div>
 
-            {/* Connector 2 -> 3 */}
-            <div className="flex items-center justify-center py-0.5 lg:px-0.5">
-              {/* Mobile vertical SVG circuit */}
-              <svg
-                data-conn="2"
-                data-mode="mobile"
-                viewBox="0 0 36 48"
-                className="h-12 w-9 overflow-visible lg:hidden"
-                aria-hidden="true"
-              >
-                <path
-                  d="M 18 2 C 30 16, 6 32, 18 46"
-                  fill="none"
-                  stroke="rgba(249,247,242,0.16)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  data-circuit-trace
-                  d="M 18 2 C 30 16, 6 32, 18 46"
-                  fill="none"
-                  stroke="#F9F7F2"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-                <g data-circuit-orb opacity="0">
-                  <circle r="7" fill="rgba(249,247,242,0.32)" />
-                  <circle r="3.2" fill="#F9F7F2" />
-                </g>
-              </svg>
-
-              {/* Desktop horizontal SVG circuit */}
-              <svg
-                data-conn="2"
-                data-mode="desktop"
-                viewBox="0 0 68 36"
-                className="hidden h-9 w-16 overflow-visible lg:block"
-                aria-hidden="true"
-              >
-                <path
-                  d="M 2 18 C 20 33, 48 3, 66 18"
-                  fill="none"
-                  stroke="rgba(249,247,242,0.16)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  data-circuit-trace
-                  d="M 2 18 C 20 33, 48 3, 66 18"
-                  fill="none"
-                  stroke="#F9F7F2"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-                <g data-circuit-orb opacity="0">
-                  <circle r="7" fill="rgba(249,247,242,0.32)" />
-                  <circle r="3.2" fill="#F9F7F2" />
-                </g>
-              </svg>
-            </div>
+            <SimulatorConnector conn="2" />
 
             {/* Node 3: Completed Result */}
             <div
               onMouseEnter={handleNodeMouseEnter}
               onMouseLeave={handleNodeMouseLeave}
-              className={`relative overflow-hidden rounded-2xl border p-5 transition-colors duration-500 ${
+              className={`relative overflow-hidden rounded-2xl border p-5 transition-all duration-500 ${
                 simStage === 2
-                  ? 'border-[#F9F7F2] bg-[#F9F7F2] text-[#0C2B22] shadow-xl'
-                  : 'border-[#F9F7F2]/15 bg-[#F9F7F2]/[0.04] text-[#F9F7F2]'
+                  ? 'border-[#F9F7F2]/75 bg-gradient-to-br from-[#10392B] via-[#0B261D] to-[#061510] text-[#F9F7F2] shadow-[0_0_32px_rgba(184,200,192,0.22)]'
+                  : 'border-signal/15 bg-[#061510]/85 text-[#F9F7F2]'
               }`}
             >
               <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F9F7F2]/60 to-transparent"
+              />
+              <div
                 data-sim-result-sheen
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#F9F7F2]/30 to-transparent opacity-0"
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-signal/25 to-transparent opacity-0"
               />
               <div className="relative z-10 flex items-center justify-between">
                 <span
                   className={`font-mono-label text-[10px] uppercase tracking-[0.2em] ${
-                    simStage === 2 ? 'text-[#0C2B22]/65' : 'text-[#F9F7F2]/65'
+                    simStage === 2 ? 'text-signal' : 'text-[#F9F7F2]/60'
                   }`}
                 >
                   03 · {activeConcept.workflow.result.label}
@@ -1114,7 +1143,9 @@ export function SelectedWorkSection() {
                 <CheckCircle2
                   ref={checkIconRef}
                   className={`h-4 w-4 transition-colors ${
-                    simStage === 2 ? 'text-[#0C2B22]' : 'text-[#F9F7F2]/45'
+                    simStage === 2
+                      ? 'text-[#F9F7F2] drop-shadow-[0_0_8px_rgba(249,247,242,0.5)]'
+                      : 'text-[#F9F7F2]/35'
                   }`}
                 />
               </div>
@@ -1126,10 +1157,10 @@ export function SelectedWorkSection() {
                     className="flex items-center gap-2.5"
                   >
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                         simStage === 2
-                          ? 'bg-[#3C554E] ring-1 ring-[#0C2B22]/30'
-                          : 'bg-[#F9F7F2]'
+                          ? 'bg-[#F9F7F2] shadow-[0_0_8px_rgba(249,247,242,0.65)]'
+                          : 'bg-[#F9F7F2]/45'
                       }`}
                     />
                     <span>{outcome}</span>
@@ -1143,13 +1174,14 @@ export function SelectedWorkSection() {
         {/* Pinned 3D Stacked Blueprint Deck (Desktop & Mobile) */}
         <div
           ref={deckPinRef}
-          className="mt-12 lg:mt-16 lg:grid lg:grid-cols-[300px_1fr] lg:items-start lg:gap-10"
+          className="mt-12 lg:mt-16 lg:grid lg:grid-cols-[310px_1fr] lg:items-start lg:gap-10"
         >
           {/* Mobile Compact Blueprint Deck HUD */}
-          <div className="mb-3 lg:hidden">
-            <div className="flex items-center justify-between">
+          <div className="mb-3 rounded-2xl border border-signal/20 bg-[#05120E]/90 p-3.5 shadow-xl shadow-black/40 backdrop-blur-md lg:hidden">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-[#F9F7F2]/65">
+                <span className="h-1.5 w-1.5 rounded-full bg-signal dot-breathe" />
+                <span className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-signal/90">
                   Blueprint Deck
                 </span>
               </div>
@@ -1164,10 +1196,10 @@ export function SelectedWorkSection() {
                         type="button"
                         onClick={() => jumpToDeckCard(idx)}
                         aria-label={`Jump to ${concept.title}`}
-                        className={`rounded-full px-2 py-0.5 font-mono-label text-[10px] transition-colors ${
+                        className={`rounded-md px-2 py-0.5 font-mono-label text-[10px] transition-all ${
                           isCurrent
-                            ? 'bg-[#F9F7F2] font-semibold text-[#0C2B22]'
-                            : 'bg-[#F9F7F2]/[0.06] text-[#F9F7F2]/65 hover:text-[#F9F7F2]'
+                            ? 'border border-[#F9F7F2] bg-[#F9F7F2] font-semibold text-[#05120E] shadow-[0_0_12px_rgba(249,247,242,0.3)]'
+                            : 'border border-signal/15 bg-[#081A14] text-[#F9F7F2]/60 hover:text-[#F9F7F2]'
                         }`}
                       >
                         {concept.index}
@@ -1175,10 +1207,10 @@ export function SelectedWorkSection() {
                     );
                   })}
                 </div>
-                <div className="font-mono-label text-xs text-[#F9F7F2]/55">
+                <div className="font-mono-label text-xs text-[#F9F7F2]/45">
                   <span
                     ref={mobileDeckCounterRef}
-                    className="inline-block text-base font-bold text-[#F9F7F2]"
+                    className="inline-block text-base font-bold tabular-nums text-[#F9F7F2]"
                   >
                     {PROJECT_CONCEPTS[activeDeckIndex]?.index ?? '01'}
                   </span>
@@ -1189,84 +1221,99 @@ export function SelectedWorkSection() {
               </div>
             </div>
 
-            <div className="mt-2.5 h-[2px] w-full overflow-hidden rounded-full bg-[#F9F7F2]/12">
+            <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-signal/12">
               <div
                 ref={mobileDeckProgressRef}
-                className="h-full w-full origin-left scale-x-0 bg-[#F9F7F2]"
+                className="h-full w-full origin-left scale-x-0 bg-gradient-to-r from-[#3C554E] via-signal to-[#F9F7F2]"
               />
             </div>
           </div>
 
           {/* Desktop Pinned Blueprint Navigation Rail */}
-          <aside className="hidden lg:flex lg:flex-col lg:justify-between lg:pt-10">
-            <div>
-              <div className="flex items-baseline justify-between">
-                <span className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-[#F9F7F2]/65">
-                  Blueprint Deck
-                </span>
-                <div className="font-mono-label text-sm text-[#F9F7F2]/55">
-                  <span
-                    ref={deckCounterRef}
-                    className="inline-block text-2xl font-bold text-[#F9F7F2]"
-                  >
-                    {PROJECT_CONCEPTS[activeDeckIndex]?.index ?? '01'}
-                  </span>
-                  <span className="ml-1">
-                    / {String(PROJECT_CONCEPTS.length).padStart(2, '0')}
-                  </span>
+          <aside className="hidden lg:block lg:pt-10">
+            <div className="relative overflow-hidden rounded-[26px] border border-signal/20 bg-[#05120E]/92 p-5 shadow-2xl shadow-black/50 backdrop-blur-md">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-signal/50 to-transparent"
+              />
+
+              <div className="relative z-10">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-signal dot-breathe" />
+                    <span className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-signal/90">
+                      Blueprint Deck
+                    </span>
+                  </div>
+                  <div className="font-mono-label text-sm text-[#F9F7F2]/45">
+                    <span
+                      ref={deckCounterRef}
+                      className="inline-block text-2xl font-bold tabular-nums text-[#F9F7F2]"
+                    >
+                      {PROJECT_CONCEPTS[activeDeckIndex]?.index ?? '01'}
+                    </span>
+                    <span className="ml-1 text-signal/65">
+                      / {String(PROJECT_CONCEPTS.length).padStart(2, '0')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-4 h-[3px] w-full overflow-hidden rounded-full bg-signal/12">
+                  <div
+                    ref={deckProgressRef}
+                    className="h-full w-full origin-left scale-x-0 bg-gradient-to-r from-[#3C554E] via-signal to-[#F9F7F2] shadow-[0_0_10px_rgba(184,200,192,0.45)]"
+                  />
+                </div>
+
+                <ul className="mt-5 space-y-1.5">
+                  {PROJECT_CONCEPTS.map((concept, idx) => {
+                    const isCurrent = idx === activeDeckIndex;
+                    return (
+                      <li key={concept.id}>
+                        <button
+                          type="button"
+                          onClick={() => jumpToDeckCard(idx)}
+                          className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition-all duration-300 ${
+                            isCurrent
+                              ? 'border-signal/45 bg-[#0B241C]/90 text-[#F9F7F2] shadow-[0_0_20px_rgba(184,200,192,0.12)]'
+                              : 'border-transparent text-[#F9F7F2]/55 hover:border-signal/20 hover:bg-[#081A14]/70 hover:text-[#F9F7F2]/90'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`flex h-6 w-6 items-center justify-center rounded-md border font-mono-label text-[10px] font-semibold transition-colors ${
+                                isCurrent
+                                  ? 'border-signal/45 bg-signal/15 text-[#F9F7F2]'
+                                  : 'border-signal/15 bg-[#061510] text-[#F9F7F2]/45'
+                              }`}
+                            >
+                              {concept.index}
+                            </span>
+                            <span className="font-display text-sm font-medium tracking-tight">
+                              {concept.title}
+                            </span>
+                          </div>
+                          <span
+                            className={`h-2 w-2 rounded-full transition-all duration-300 ${
+                              isCurrent
+                                ? 'scale-110 bg-[#F9F7F2] shadow-[0_0_10px_rgba(249,247,242,0.75)]'
+                                : 'scale-0 bg-transparent'
+                            }`}
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <div className="mt-6 flex items-center gap-2 border-t border-signal/12 pt-4">
+                  <span className="h-1.5 w-1.5 rounded-full bg-signal/65" />
+                  <p className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#F9F7F2]/50">
+                    Scroll to cycle · Click to inspect
+                  </p>
                 </div>
               </div>
-
-              <div className="mt-4 h-[2px] w-full overflow-hidden rounded-full bg-[#F9F7F2]/12">
-                <div
-                  ref={deckProgressRef}
-                  className="h-full w-full origin-left scale-x-0 bg-[#F9F7F2]"
-                />
-              </div>
-
-              <ul className="mt-6 space-y-1.5">
-                {PROJECT_CONCEPTS.map((concept, idx) => {
-                  const isCurrent = idx === activeDeckIndex;
-                  return (
-                    <li key={concept.id}>
-                      <button
-                        type="button"
-                        onClick={() => jumpToDeckCard(idx)}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-all ${
-                          isCurrent
-                            ? 'bg-[#F9F7F2]/[0.08] text-[#F9F7F2]'
-                            : 'text-[#F9F7F2]/55 hover:bg-[#F9F7F2]/[0.04] hover:text-[#F9F7F2]/85'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={`font-mono-label text-xs ${
-                              isCurrent ? 'text-[#F9F7F2]' : 'text-[#F9F7F2]/45'
-                            }`}
-                          >
-                            {concept.index}
-                          </span>
-                          <span className="font-display text-sm font-medium tracking-tight">
-                            {concept.title}
-                          </span>
-                        </div>
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full transition-transform ${
-                            isCurrent
-                              ? 'scale-125 bg-[#F9F7F2]'
-                              : 'scale-0 bg-transparent'
-                          }`}
-                        />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
             </div>
-
-            <p className="mt-8 font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#F9F7F2]/55">
-              Scroll to cycle cards · Click to inspect
-            </p>
           </aside>
 
           {/* Stacked 3D Card Stage */}
@@ -1286,25 +1333,49 @@ export function SelectedWorkSection() {
                   }}
                   onPointerDown={handleCardPointerMove}
                   onPointerMove={handleCardPointerMove}
-                  className={`group relative col-start-1 row-start-1 flex flex-col justify-between overflow-hidden rounded-3xl border border-[#F9F7F2]/15 bg-[#1A382F] p-5 shadow-2xl shadow-black/50 transition-colors duration-500 will-change-transform hover:border-[#F9F7F2]/30 sm:p-7 lg:absolute lg:inset-x-0 lg:top-10 lg:p-8 ${
+                  className={`group relative col-start-1 row-start-1 flex flex-col justify-between overflow-hidden rounded-[28px] border border-signal/25 bg-gradient-to-br from-[#0A221A] via-[#061611] to-[#040E0B] p-5 shadow-2xl shadow-black/65 transition-colors duration-500 will-change-transform hover:border-signal/50 sm:p-7 lg:absolute lg:inset-x-0 lg:top-10 lg:p-8 ${
                     isFront ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'
                   }`}
                 >
                   <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-signal/60 to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-65"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 65% 40% at 80% 0%, rgba(184,200,192,0.09), transparent 70%)',
+                    }}
+                  />
+                  <div
                     data-card-glow
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-0 top-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F9F7F2]/14 opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-100 group-active:opacity-100"
+                    className="pointer-events-none absolute left-0 top-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-signal/16 opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-100 group-active:opacity-100"
                   />
 
                   <div className="relative z-10">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <span className="font-mono-label text-xs text-[#F9F7F2]">
+                        <span className="rounded-md border border-signal/35 bg-signal/12 px-2 py-0.5 font-mono-label text-[11px] font-semibold text-[#F9F7F2]">
                           {project.index}
                         </span>
-                        <span className="h-1 w-1 rounded-full bg-[#F9F7F2]/30" />
-                        <span className="font-mono-label text-[11px] uppercase tracking-[0.18em] text-[#F9F7F2]/65">
+                        <span className="font-mono-label text-[11px] uppercase tracking-[0.18em] text-[#F9F7F2]/70">
                           {project.category}
+                        </span>
+                      </div>
+
+                      <div className="hidden items-center gap-1.5 rounded-full border border-signal/20 bg-[#05120E]/80 px-2.5 py-0.5 sm:inline-flex">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isFront
+                              ? 'bg-[#F9F7F2] shadow-[0_0_8px_rgba(249,247,242,0.75)] dot-breathe'
+                              : 'bg-signal/45'
+                          }`}
+                        />
+                        <span className="font-mono-label text-[9px] uppercase tracking-[0.2em] text-signal/85">
+                          Spec // Ready
                         </span>
                       </div>
                     </div>
@@ -1313,53 +1384,58 @@ export function SelectedWorkSection() {
                       <h3 className="font-display text-xl font-bold tracking-tight text-[#F9F7F2] sm:text-2xl lg:text-3xl">
                         {project.title}
                       </h3>
-                      <ProjectNeuralAccent projectId={project.id} isActive={isFront} />
+                      <div className="rounded-xl border border-signal/18 bg-[#05120E]/75 px-2.5 py-1 shadow-inner shadow-black/40">
+                        <ProjectNeuralAccent projectId={project.id} isActive={isFront} />
+                      </div>
                     </div>
 
-                    <div className="mt-3.5 grid gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4">
-                      <div>
-                        <p className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#F9F7F2]/55">
-                          Problem
+                    <div className="mt-3.5 grid gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-5">
+                      <div className="border-l border-[#F9F7F2]/15 pl-3">
+                        <p className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#F9F7F2]/50">
+                          Bottleneck
                         </p>
-                        <p className="mt-1 text-[13px] leading-snug text-[#F9F7F2]/70 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
+                        <p className="mt-1 text-[13px] leading-snug text-[#F9F7F2]/75 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
                           {project.problem}
                         </p>
                       </div>
 
-                      <div>
-                        <p className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#F9F7F2]">
-                          Automation Solution
+                      <div className="border-l border-signal/45 pl-3">
+                        <p className="flex items-center gap-1.5 font-mono-label text-[10px] uppercase tracking-[0.18em] text-signal">
+                          <span className="h-1.5 w-1.5 rounded-full bg-signal" />
+                          System Architecture
                         </p>
-                        <p className="mt-1 text-[13px] leading-snug text-[#F9F7F2]/90 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
+                        <p className="mt-1 text-[13px] leading-snug text-[#F9F7F2]/92 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
                           {project.solution}
                         </p>
                       </div>
                     </div>
 
                     {/* Compact Before vs After Strip */}
-                    <div className="relative mt-4 overflow-hidden rounded-2xl border border-[#F9F7F2]/12 bg-[#071A14]/85 p-3 sm:mt-6 sm:p-4">
+                    <div className="relative mt-4 overflow-hidden rounded-2xl border border-signal/20 bg-[#040E0B]/92 p-3 shadow-inner shadow-black/40 sm:mt-6 sm:p-4">
                       <div
                         aria-hidden="true"
-                        className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#F9F7F2]/25 via-[#F9F7F2] to-[#F9F7F2]/45"
+                        className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-[#F9F7F2]/10 via-signal to-signal/25"
                       />
                       <div className="grid gap-2.5 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-3">
                         <div>
-                          <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#F9F7F2]/55">
-                            Before (Manual)
+                          <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#F9F7F2]/50">
+                            Before (Legacy)
                           </span>
                           <p className="mt-0.5 text-xs text-[#F9F7F2]/70 sm:mt-1">
                             {project.workflow.manual.steps.join(' → ')}
                           </p>
                         </div>
 
-                        <ArrowRight
+                        <div
                           data-card-arrow
-                          className="hidden h-4 w-4 text-[#F9F7F2] sm:block"
-                        />
+                          className="hidden h-7 w-7 items-center justify-center rounded-full border border-signal/35 bg-signal/12 sm:flex"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5 text-signal" />
+                        </div>
 
                         <div>
-                          <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#F9F7F2]">
-                            After (Automated)
+                          <span className="font-mono-label text-[10px] uppercase tracking-wider text-signal">
+                            After (Autonomous)
                           </span>
                           <p className="mt-0.5 text-xs font-medium text-[#F9F7F2] sm:mt-1">
                             {project.workflow.result.outcomes.join(' · ')}
@@ -1369,13 +1445,13 @@ export function SelectedWorkSection() {
                     </div>
                   </div>
 
-                  <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#F9F7F2]/12 pt-3.5 sm:mt-6 sm:gap-4 sm:pt-5">
+                  <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-signal/15 pt-3.5 sm:mt-6 sm:gap-4 sm:pt-5">
                     <div className="flex flex-wrap gap-1.5">
                       {project.tools.map((tool) => (
                         <span
                           key={tool}
                           data-card-tool
-                          className="rounded-full border border-[#F9F7F2]/12 bg-[#F9F7F2]/[0.04] px-2.5 py-1 font-mono-label text-[10px] text-[#F9F7F2]/70 sm:text-[11px]"
+                          className="rounded-lg border border-signal/18 bg-[#05120E]/85 px-2.5 py-1 font-mono-label text-[10px] text-signal/85 sm:text-[11px]"
                         >
                           {tool}
                         </span>
@@ -1384,13 +1460,24 @@ export function SelectedWorkSection() {
 
                     <button
                       type="button"
-                      onClick={() => setSelectedProject(project)}
+                      onPointerUp={(e) => {
+                        e.stopPropagation();
+                        triggerCtaTextFeedback(e, {
+                          activeLabel: 'Opening',
+                          doneLabel: 'Opened!',
+                          restLabel: 'Inspect Blueprint',
+                        });
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedProject(project);
+                      }}
                       onPointerEnter={handleCtaPointerEnter}
                       onPointerMove={handleCtaPointerMove}
                       onPointerLeave={handleCtaPointerLeave}
-                      className="inline-flex items-center gap-2 rounded-full border border-[#F9F7F2]/20 bg-[#F9F7F2] px-4 py-2 text-xs font-semibold text-[#0C2B22] transition-colors hover:border-[#3C554E] hover:bg-[#3C554E] hover:text-[#F9F7F2]"
+                      className="inline-flex items-center gap-2 rounded-full border border-[#F9F7F2]/30 bg-[#F9F7F2] px-4 py-2 text-xs font-semibold text-[#05120E] shadow-[0_0_20px_rgba(184,200,192,0.22)] transition-all hover:border-signal hover:bg-signal hover:text-[#05120E]"
                     >
-                      <span>View Project Details</span>
+                      <span data-cta-text>Inspect Blueprint</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </button>
                   </div>

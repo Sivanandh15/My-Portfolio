@@ -10,14 +10,19 @@ import {
   markIntroChromeReady,
 } from '../lib/motion';
 import { HeroGlassBackground } from './HeroGlassBackground';
+import { RotatingText } from './RotatingText';
 
 // Tunable constants for interactive name physics + round particle sphere -> letter-by-letter text morph
-const PHRASE_ONE_LINES = ['I automate', 'the repetitive.'];
-const PHRASE_TWO_LINES = ['So you can focus', 'on what matters.'];
+const PHRASE_ONE_LINES = ['Autonomous AI', 'built to scale.'];
+const PHRASE_TWO_LINES = ['Zero friction,', 'pure leverage.'];
+const PHRASE_ONE_KEYWORDS = new Set(['scale']);
+const PHRASE_TWO_KEYWORDS = new Set(['leverage']);
 const FONT_FAMILY = '"Geist", system-ui, -apple-system, sans-serif';
 // The hero sits on dark reeded glass, so particles and type are cream; full stops wear the brand green
 const INK_COLOR = '#F9F7F2';
 const ACCENT_COLOR = '#3C554E';
+// Highlighted keywords use mineral sage-silver (#B8C8C0 — blended from #3C554E + #F9F7F2) during particle flight
+const KEYWORD_COLOR = '#B8C8C0';
 // The "Sivanandh." full stop grows into the cream sphere, so its colour blends across this many sprite steps
 const SPHERE_TINT_STEPS = 16;
 
@@ -107,6 +112,7 @@ interface LetterMeta {
   letterIndex: number;
   char: string;
   isAccentDot: boolean;
+  isKeyword: boolean;
   x: number;
   y: number;
   dotX?: number;
@@ -120,6 +126,7 @@ interface SampledPhrase {
   pts: Float32Array;
   letterIdx: Uint16Array;
   isAccent: Uint8Array;
+  isKeyword: Uint8Array;
   letters: LetterMeta[];
   totalLetters: number;
   count: number;
@@ -261,7 +268,8 @@ function sampleNameParticles(
 function samplePhraseLetters(
   W: number,
   H: number,
-  lines: string[]
+  lines: string[],
+  keywords: ReadonlySet<string>
 ): SampledPhrase {
   const oc = document.createElement('canvas');
   oc.width = Math.max(1, Math.floor(W));
@@ -272,6 +280,7 @@ function samplePhraseLetters(
     pts: new Float32Array(0),
     letterIdx: new Uint16Array(0),
     isAccent: new Uint8Array(0),
+    isKeyword: new Uint8Array(0),
     letters: [],
     totalLetters: 0,
     count: 0,
@@ -301,6 +310,7 @@ function samplePhraseLetters(
   const rawY: number[] = [];
   const rawLetterIdx: number[] = [];
   const rawAccent: number[] = [];
+  const rawKeyword: number[] = [];
   const lettersMeta: LetterMeta[] = [];
 
   const sampleStep = fs >= 96 ? 3 : 2;
@@ -315,6 +325,16 @@ function samplePhraseLetters(
     const lineStartX = W / 2 - totalLineW / 2;
     const cy = lineY(li);
     const chars = Array.from(line);
+    const charIsKeyword = new Uint8Array(chars.length);
+    const wordRegex = /[A-Za-z0-9-]+/g;
+    let match: RegExpExecArray | null;
+    while ((match = wordRegex.exec(line)) !== null) {
+      if (keywords.has(match[0].toLowerCase())) {
+        for (let idx = match.index; idx < match.index + match[0].length; idx++) {
+          charIsKeyword[idx] = 1;
+        }
+      }
+    }
 
     chars.forEach((ch, ci) => {
       if (/\s/.test(ch)) return;
@@ -324,6 +344,7 @@ function samplePhraseLetters(
       const charX = lineStartX + (prefixToEndW - charW);
       const isAccentDot =
         li === lines.length - 1 && ci === chars.length - 1 && ch === '.';
+      const isKeyword = !isAccentDot && charIsKeyword[ci] === 1;
 
       const startNorm =
         totalLetters > 1
@@ -377,6 +398,7 @@ function samplePhraseLetters(
         letterIndex: globalLetterIdx,
         char: ch,
         isAccentDot,
+        isKeyword,
         x: charX,
         y: cy,
         dotX,
@@ -398,6 +420,7 @@ function samplePhraseLetters(
               rawY.push(py);
               rawLetterIdx.push(globalLetterIdx);
               rawAccent.push(isAccentDot ? 1 : 0);
+              rawKeyword.push(isKeyword ? 1 : 0);
             }
           }
         }
@@ -411,18 +434,21 @@ function samplePhraseLetters(
   const pts = new Float32Array(count * 2);
   const letterIdx = new Uint16Array(count);
   const isAccent = new Uint8Array(count);
+  const isKeyword = new Uint8Array(count);
 
   for (let i = 0; i < count; i++) {
     pts[i * 2] = rawX[i];
     pts[i * 2 + 1] = rawY[i];
     letterIdx[i] = rawLetterIdx[i];
     isAccent[i] = rawAccent[i];
+    isKeyword[i] = rawKeyword[i];
   }
 
   return {
     pts,
     letterIdx,
     isAccent,
+    isKeyword,
     letters: lettersMeta,
     totalLetters,
     count,
@@ -481,11 +507,13 @@ interface ParticleSystem {
   w1: Uint16Array;
   j1: Float32Array;
   a1: Uint8Array;
+  k1: Uint8Array;
   t2x: Float32Array;
   t2y: Float32Array;
   w2: Uint16Array;
   j2: Float32Array;
   a2: Uint8Array;
+  k2: Uint8Array;
   arc: Float32Array;
   sd: Float32Array;
   phrase1: SampledPhrase;
@@ -503,10 +531,15 @@ export function HeroDotMorph() {
   const h1Ref = useRef<HTMLHeadingElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
   const subtitleRef = useRef<HTMLParagraphElement>(null);
+  const rotatorRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const heroProgressRef = useRef(0);
+  const [heroUiActive, setHeroUiActive] = useState(() =>
+    typeof window !== 'undefined' ? !isAtPageTop() : true
+  );
+  const lastUiActiveRef = useRef(heroUiActive);
 
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
@@ -536,6 +569,7 @@ export function HeroDotMorph() {
 
     const inkSprite = createDotSprite(INK_COLOR);
     const accentSprite = createDotSprite(ACCENT_COLOR);
+    const keywordSprite = createDotSprite(KEYWORD_COLOR);
     const sphereSprites = Array.from({ length: SPHERE_TINT_STEPS + 1 }, (_, k) =>
       createDotSprite(mixHex(ACCENT_COLOR, INK_COLOR, k / SPHERE_TINT_STEPS))
     );
@@ -635,8 +669,8 @@ export function HeroDotMorph() {
         nmass[i] = 0.78 + r * 0.48;
       }
 
-      const phrase1 = samplePhraseLetters(W, H, PHRASE_ONE_LINES);
-      const phrase2 = samplePhraseLetters(W, H, PHRASE_TWO_LINES);
+      const phrase1 = samplePhraseLetters(W, H, PHRASE_ONE_LINES, PHRASE_ONE_KEYWORDS);
+      const phrase2 = samplePhraseLetters(W, H, PHRASE_TWO_LINES, PHRASE_TWO_KEYWORDS);
 
       const maxSampled = Math.max(phrase1.count, phrase2.count);
       const N = Math.round(clamp(Math.max(W * 2.8, maxSampled), 2400, 4800));
@@ -666,12 +700,14 @@ export function HeroDotMorph() {
       const w1 = new Uint16Array(N);
       const j1 = new Float32Array(N);
       const a1 = new Uint8Array(N);
+      const k1 = new Uint8Array(N);
 
       const t2x = new Float32Array(N);
       const t2y = new Float32Array(N);
       const w2 = new Uint16Array(N);
       const j2 = new Float32Array(N);
       const a2 = new Uint8Array(N);
+      const k2 = new Uint8Array(N);
 
       const arc = new Float32Array(N);
       const sd = new Float32Array(N);
@@ -687,26 +723,28 @@ export function HeroDotMorph() {
         uz[i] = Math.sin(theta) * ringR;
 
         if (phrase1.count > 0) {
-          const k1 = idx1[i % phrase1.count];
+          const k1Idx = idx1[i % phrase1.count];
           const jitter = i < phrase1.count ? 0 : 0.7;
-          t1x[i] = phrase1.pts[k1 * 2] + (rand() - 0.5) * jitter;
-          t1y[i] = phrase1.pts[k1 * 2 + 1] + (rand() - 0.5) * jitter;
-          w1[i] = phrase1.letterIdx[k1];
+          t1x[i] = phrase1.pts[k1Idx * 2] + (rand() - 0.5) * jitter;
+          t1y[i] = phrase1.pts[k1Idx * 2 + 1] + (rand() - 0.5) * jitter;
+          w1[i] = phrase1.letterIdx[k1Idx];
           j1[i] = rand();
-          a1[i] = phrase1.isAccent[k1];
+          a1[i] = phrase1.isAccent[k1Idx];
+          k1[i] = phrase1.isKeyword[k1Idx];
         } else {
           t1x[i] = W / 2;
           t1y[i] = H / 2;
         }
 
         if (phrase2.count > 0) {
-          const k2 = idx2[i % phrase2.count];
+          const k2Idx = idx2[i % phrase2.count];
           const jitter = i < phrase2.count ? 0 : 0.7;
-          t2x[i] = phrase2.pts[k2 * 2] + (rand() - 0.5) * jitter;
-          t2y[i] = phrase2.pts[k2 * 2 + 1] + (rand() - 0.5) * jitter;
-          w2[i] = phrase2.letterIdx[k2];
+          t2x[i] = phrase2.pts[k2Idx * 2] + (rand() - 0.5) * jitter;
+          t2y[i] = phrase2.pts[k2Idx * 2 + 1] + (rand() - 0.5) * jitter;
+          w2[i] = phrase2.letterIdx[k2Idx];
           j2[i] = rand();
-          a2[i] = phrase2.isAccent[k2];
+          a2[i] = phrase2.isAccent[k2Idx];
+          k2[i] = phrase2.isKeyword[k2Idx];
         } else {
           t2x[i] = W / 2;
           t2y[i] = H / 2;
@@ -746,20 +784,22 @@ export function HeroDotMorph() {
         w1,
         j1,
         a1,
+        k1,
         t2x,
         t2y,
         w2,
         j2,
         a2,
+        k2,
         arc,
         sd,
         phrase1,
         phrase2,
         p1Crisp: new Float32Array(phrase1.letters.length),
         p2Crisp: new Float32Array(phrase2.letters.length),
-        bx: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
-        by: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
-        br: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
+        bx: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
+        by: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
+        br: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)],
       };
     };
 
@@ -896,17 +936,26 @@ export function HeroDotMorph() {
         if (alpha <= 0.005) continue;
         const letter = phrase.letters[li];
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = letter.isAccentDot ? ACCENT_COLOR : INK_COLOR;
         if (
           letter.isAccentDot &&
           letter.dotX !== undefined &&
           letter.dotY !== undefined &&
           letter.dotR !== undefined
         ) {
+          ctx.fillStyle = ACCENT_COLOR;
           ctx.beginPath();
           ctx.arc(letter.dotX, letter.dotY, letter.dotR, 0, TAU);
           ctx.fill();
+        } else if (letter.isKeyword) {
+          // Hollow frosted cream-outline typography matching the site's dark reeded glass palette
+          ctx.fillStyle = 'rgba(184, 200, 192, 0.1)';
+          ctx.fillText(letter.char, letter.x, letter.y);
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.max(1.4, phrase.fontSize * 0.022);
+          ctx.strokeStyle = INK_COLOR;
+          ctx.strokeText(letter.char, letter.x, letter.y);
         } else {
+          ctx.fillStyle = INK_COLOR;
           ctx.fillText(letter.char, letter.x, letter.y);
         }
       }
@@ -944,11 +993,13 @@ export function HeroDotMorph() {
         w1,
         j1,
         a1,
+        k1,
         t2x,
         t2y,
         w2,
         j2,
         a2,
+        k2,
         arc,
         sd,
         phrase1,
@@ -962,6 +1013,17 @@ export function HeroDotMorph() {
 
       if (subtitleRef.current) {
         subtitleRef.current.style.opacity = String(1 - clamp(p / 0.1));
+      }
+      if (rotatorRef.current) {
+        const rotOpacity = (1 - clamp(p / 0.1)) * intro.ui;
+        rotatorRef.current.style.opacity = String(rotOpacity);
+        rotatorRef.current.style.transform = `translateY(${(1 - intro.ui) * 14}px)`;
+        rotatorRef.current.style.pointerEvents = rotOpacity > 0.25 ? 'auto' : 'none';
+        const nextActive = rotOpacity > 0.35;
+        if (nextActive !== lastUiActiveRef.current) {
+          lastUiActiveRef.current = nextActive;
+          setHeroUiActive(nextActive);
+        }
       }
       if (hintRef.current) {
         hintRef.current.style.opacity = String(0.65 * (1 - clamp(p * 10)) * intro.ui);
@@ -1219,10 +1281,10 @@ export function HeroDotMorph() {
       const c1a = (1 - toSphereColor) * 1.0 + toSphereColor * 0.62;
       const c2a = (1 - toSphereColor) * 1.0 + toSphereColor * 0.94;
 
-      // Passes 0-2: sphere by depth; 3: travelling particles; 4: full-stop particles (brand green)
-      const passAlphas = [c0a, c1a, c2a, 0.95, 1];
+      // Passes 0-2: sphere by depth; 3: travelling particles; 4: full-stop particles (brand sage); 5: highlighted keyword mist particles
+      const passAlphas = [c0a, c1a, c2a, 0.95, 1, 0.85];
       const { bx, by, br } = sys;
-      const bLen = [0, 0, 0, 0, 0];
+      const bLen = [0, 0, 0, 0, 0, 0];
       // While collapsed it *is* the "Sivanandh." full stop (green); it turns cream as it grows into the sphere
       const sphereSprite = sphereSprites[Math.round(toSphereColor * SPHERE_TINT_STEPS)];
 
@@ -1345,21 +1407,25 @@ export function HeroDotMorph() {
 
         if (!visible) continue;
 
-        // Until phrase 2 starts peeling, the particles in flight are phrase 1's (gathering back), so use its accent map
+        // Until phrase 2 starts peeling, the particles in flight are phrase 1's (gathering back), so use its accent/keyword map
         const isAccentTarget =
           isSecondPhase && p >= STAGE.P2_START ? a2[i] === 1 : a1[i] === 1;
-        // Full-stop particles go green as they fly and once landed (pass 4); other travellers stay cream (pass 3);
+        const isKeywordTarget =
+          isSecondPhase && p >= STAGE.P2_START ? k2[i] === 1 : k1[i] === 1;
+        // Full-stop particles go brand sage (pass 4), keyword particles go mineral sage-silver (pass 5), other travellers stay cream (pass 3);
         // sphere particles shade by depth
         const targetPass =
           isAccentTarget && (isTravelling || hasLanded)
             ? 4
-            : isTravelling
-              ? 3
-              : rz < -0.15
-              ? 0
-              : rz < 0.35
-                ? 1
-                : 2;
+            : isKeywordTarget && (isTravelling || hasLanded)
+              ? 5
+              : isTravelling
+                ? 3
+                : rz < -0.15
+                  ? 0
+                  : rz < 0.35
+                    ? 1
+                    : 2;
 
         const k = bLen[targetPass]++;
         bx[targetPass][k] = x;
@@ -1368,11 +1434,18 @@ export function HeroDotMorph() {
       }
 
       ctx.save();
-      for (let pass = 0; pass < 5; pass++) {
+      for (let pass = 0; pass < 6; pass++) {
         const len = bLen[pass];
         if (len === 0) continue;
         ctx.globalAlpha = passAlphas[pass];
-        const sprite = pass === 4 ? accentSprite : pass === 3 ? inkSprite : sphereSprite;
+        const sprite =
+          pass === 5
+            ? keywordSprite
+            : pass === 4
+              ? accentSprite
+              : pass === 3
+                ? inkSprite
+                : sphereSprite;
         const pxArr = bx[pass];
         const pyArr = by[pass];
         const prArr = br[pass];
@@ -1610,7 +1683,7 @@ export function HeroDotMorph() {
         className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#000000] px-6 py-28 text-center text-[#F9F7F2]"
       >
         <HeroGlassBackground animate={false} />
-        <div className="relative z-10">
+        <div className="relative z-10 flex flex-col items-center">
           <p className="font-mono-label mb-5 text-xs uppercase tracking-[0.24em] text-[#F9F7F2]/70">
             Automation &amp; Workflow Systems
           </p>
@@ -1622,12 +1695,26 @@ export function HeroDotMorph() {
             />
             <span className="sr-only">.</span>
           </h1>
+          <div className="mt-7 flex items-center justify-center">
+            <RotatingText
+              texts={PORTFOLIO_PROFILE.hero.rotatingTasks}
+              prefixLabel={PORTFOLIO_PROFILE.hero.rotatingPrefix}
+            />
+          </div>
           <div className="mt-10 max-w-3xl space-y-4">
             <p className="font-display text-3xl font-semibold tracking-tight sm:text-5xl">
-              {PORTFOLIO_PROFILE.hero.revealOne}
+              Autonomous AI built to{' '}
+              <span className="text-outline [--outline-color:#F9F7F2] [-webkit-text-fill-color:rgba(184,200,192,0.1)]">
+                scale
+              </span>
+              <span className="text-[#3C554E]">.</span>
             </p>
             <p className="font-display text-2xl font-medium tracking-tight text-[#F9F7F2]/75 sm:text-4xl">
-              {PORTFOLIO_PROFILE.hero.revealTwo}
+              Zero friction, pure{' '}
+              <span className="text-outline [--outline-color:#F9F7F2] [-webkit-text-fill-color:rgba(184,200,192,0.1)]">
+                leverage
+              </span>
+              <span className="text-[#3C554E]">.</span>
             </p>
           </div>
         </div>
@@ -1667,6 +1754,18 @@ export function HeroDotMorph() {
           >
             {PORTFOLIO_PROFILE.centralIdea}
           </p>
+
+          <div
+            ref={rotatorRef}
+            className="mt-6 flex items-center justify-center will-change-transform"
+          >
+            <RotatingText
+              active={heroUiActive}
+              texts={PORTFOLIO_PROFILE.hero.rotatingTasks}
+              prefixLabel={PORTFOLIO_PROFILE.hero.rotatingPrefix}
+              initialDelay={1500}
+            />
+          </div>
         </div>
 
         <canvas

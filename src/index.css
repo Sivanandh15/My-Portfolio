@@ -11,9 +11,12 @@
   --color-accent: #3C554E;
   --color-muted: #3C554E;
   --color-void: #000000;
-  /* Derived dark surfaces (blends of the palette, used inside dark sections) */
+  /* Derived architectural surfaces & unified mineral sage-silver signal token */
   --color-forest-raised: #1A382F; /* 70% forest + 30% sage */
   --color-forest-deep: #071A14;   /* 60% forest + 40% black */
+  --color-obsidian: #05120E;
+  --color-obsidian-card: #061510;
+  --color-signal: #B8C8C0;        /* Lifted mineral blend of sage #3C554E + cream #F9F7F2 */
 }
 
 :root {
@@ -22,9 +25,11 @@
   --bg-void: #000000;
   --ink-primary: #0C2B22;
   --ink-muted: #3C554E;
-  /* Accent flips with the surface: sage on cream, cream on forest/black */
+  /* Accent flips with the surface: sage on cream, cream/mineral-silver on forest/black */
   --accent: #3C554E;
   --accent-on-dark: #F9F7F2;
+  --signal: #B8C8C0;
+  --signal-glow: rgba(184, 200, 192, 0.28);
   color-scheme: light;
 }
 
@@ -34,6 +39,7 @@ html {
   color: var(--ink-primary);
   scroll-behavior: auto;
   scrollbar-gutter: stable;
+  overscroll-behavior: none;
 }
 
 .lenis.lenis-smooth {

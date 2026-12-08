@@ -253,7 +253,7 @@ export function ProjectDetailModal({
           <div data-modal-stage className="rounded-2xl border border-[#0C2B22]/12 bg-[#F9F7F2] p-5">
             <div className="mb-2 flex items-center gap-2 font-mono-label text-[11px] uppercase tracking-[0.18em] text-[#0C2B22]/65">
               <AlertCircle className="h-3.5 w-3.5 text-[#0C2B22]/55" />
-              Problem Statement
+              Operational Bottleneck
             </div>
             <p className="text-sm leading-relaxed text-[#0C2B22]/80">
               {project.problem}
@@ -265,7 +265,7 @@ export function ProjectDetailModal({
               <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#0C2B22] text-[#F9F7F2]">
                 <Cpu className="h-3 w-3" />
               </span>
-              Automation Solution
+              System Architecture
             </div>
             <p className="text-sm leading-relaxed text-[#0C2B22]/80">
               {project.solution}
@@ -276,7 +276,7 @@ export function ProjectDetailModal({
         {/* Before vs After Flow */}
         <div className="mt-7 rounded-2xl border border-[#0C2B22]/15 bg-[#0C2B22] p-6 text-[#F9F7F2]">
           <p className="font-mono-label mb-5 text-[11px] uppercase tracking-[0.2em] text-[#F9F7F2]/65">
-            Before vs. After Workflow
+            Legacy vs. Autonomous Pipeline
           </p>
 
           <div className="grid gap-4 md:grid-cols-3 md:items-stretch">
@@ -340,7 +340,7 @@ export function ProjectDetailModal({
         <div data-modal-stage className="mt-7 grid gap-6 sm:grid-cols-2">
           <div>
             <p className="font-mono-label mb-3 text-[11px] uppercase tracking-[0.18em] text-[#0C2B22]/65">
-              Workflow Parts
+              Architecture Modules
             </p>
             <div className="flex flex-wrap gap-2">
               {project.tools.map((tool) => (
@@ -356,7 +356,7 @@ export function ProjectDetailModal({
 
           <div>
             <p className="font-mono-label mb-3 text-[11px] uppercase tracking-[0.18em] text-[#0C2B22]/65">
-              Implementation Notes
+              Engineering Notes
             </p>
             <ul className="space-y-2 text-xs leading-relaxed text-[#0C2B22]/75">
               {project.architectureNotes.map((note) => (

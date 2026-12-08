@@ -3,12 +3,21 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { CustomEase } from 'gsap/CustomEase';
 import { Draggable } from 'gsap/Draggable';
+import { MorphSVGPlugin } from 'gsap/MorphSVGPlugin';
+import { TextPlugin } from 'gsap/TextPlugin';
 
 /**
  * Single place where the site's motion language is defined.
  * Imported first from main.tsx so plugins and eases exist before any component runs.
  */
-gsap.registerPlugin(ScrollTrigger, SplitText, CustomEase, Draggable);
+gsap.registerPlugin(
+  ScrollTrigger,
+  SplitText,
+  CustomEase,
+  Draggable,
+  MorphSVGPlugin,
+  TextPlugin
+);
 
 // Signature curves. "smooth" matches the cubic-bezier(0.22,1,0.36,1) already used by CSS transitions
 // in the navbar, so CSS- and GSAP-driven motion decelerate the same way.
@@ -82,4 +91,4 @@ export const MEDIA = {
   finePointer: FINE_POINTER_QUERY,
 } as const;
 
-export { gsap, ScrollTrigger, SplitText, Draggable };
+export { gsap, ScrollTrigger, SplitText, Draggable, MorphSVGPlugin, TextPlugin };

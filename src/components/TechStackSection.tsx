@@ -1,4 +1,4 @@
-import { type PointerEvent as ReactPointerEvent, useEffect, useRef } from 'react';
+import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import { Code2, Layers, Sparkles, Workflow } from 'lucide-react';
 import { TECH_CATEGORIES } from '../data/portfolioData';
@@ -14,6 +14,115 @@ const CATEGORY_ICONS: Record<string, typeof Workflow> = {
   development: Code2,
   productivity: Layers,
 };
+
+function buildFolderPaths(w: number, h: number) {
+  const safeW = Math.max(260, Math.round(w));
+  const safeH = Math.max(200, Math.round(h));
+  const inset = 0.75;
+  const tabDrop = 34;
+  const rTab = 14;
+  const arcTab = rTab - inset;
+  const rBody = 22;
+  const arcBody = rBody - inset;
+  const rawTabEnd = Math.min(245, Math.max(185, Math.round(safeW * 0.44)));
+  const tabEnd = Math.min(rawTabEnd, safeW - rBody - 28);
+  const curveEnd = tabEnd + 20;
+
+  // Continuous die-cut folder perimeter (smooth S-curve step from tab to shoulder)
+  const outline = [
+    `M ${inset} ${rTab}`,
+    `A ${arcTab} ${arcTab} 0 0 1 ${rTab} ${inset}`,
+    `L ${tabEnd - 18} ${inset}`,
+    `C ${tabEnd - 2} ${inset}, ${tabEnd + 4} ${tabDrop + inset}, ${curveEnd} ${tabDrop + inset}`,
+    `L ${safeW - rBody} ${tabDrop + inset}`,
+    `A ${arcBody} ${arcBody} 0 0 1 ${safeW - inset} ${tabDrop + rBody}`,
+    `L ${safeW - inset} ${safeH - rBody}`,
+    `A ${arcBody} ${arcBody} 0 0 1 ${safeW - rBody} ${safeH - inset}`,
+    `L ${rBody} ${safeH - inset}`,
+    `A ${arcBody} ${arcBody} 0 0 1 ${inset} ${safeH - rBody}`,
+    'Z',
+  ].join(' ');
+
+  // Slightly deeper cream tint on the raised tab flap so the folder tab reads unmistakably
+  const tabFlap = [
+    `M ${inset} ${tabDrop + inset}`,
+    `L ${inset} ${rTab}`,
+    `A ${arcTab} ${arcTab} 0 0 1 ${rTab} ${inset}`,
+    `L ${tabEnd - 18} ${inset}`,
+    `C ${tabEnd - 2} ${inset}, ${tabEnd + 4} ${tabDrop + inset}, ${curveEnd} ${tabDrop + inset}`,
+    'Z',
+  ].join(' ');
+
+  const tabCrease = `M ${inset} ${tabDrop + inset} L ${curveEnd} ${tabDrop + inset}`;
+  // Clean accent bar strictly along the flat top of the tab (no corner overhang)
+  const tabAccent = `M ${rTab + 2} ${inset + 0.75} L ${tabEnd - 20} ${inset + 0.75}`;
+
+  return { width: safeW, height: safeH, outline, tabFlap, tabCrease, tabAccent };
+}
+
+function FolderCardShell() {
+  const hostRef = useRef<SVGSVGElement>(null);
+  const [box, setBox] = useState({ w: 540, h: 340 });
+
+  useLayoutEffect(() => {
+    const svg = hostRef.current;
+    const parent = svg?.parentElement;
+    if (!parent) return;
+
+    const update = () => {
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      if (w > 0 && h > 0) {
+        setBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
+    };
+
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(parent);
+    return () => ro.disconnect();
+  }, []);
+
+  const { width, height, outline, tabFlap, tabCrease, tabAccent } = buildFolderPaths(
+    box.w,
+    box.h
+  );
+
+  return (
+    <svg
+      ref={hostRef}
+      className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path d={outline} fill="#F9F7F2" />
+      <path d={tabFlap} fill="#EFECE3" />
+      <path
+        d={tabCrease}
+        fill="none"
+        stroke="rgba(12, 43, 34, 0.1)"
+        strokeWidth="1"
+      />
+      <path
+        d={outline}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        className="text-[#0C2B22]/16 transition-colors duration-300 group-hover/card:text-[#0C2B22]/32"
+      />
+      <path
+        data-tech-trace
+        d={tabAccent}
+        fill="none"
+        stroke="#3C554E"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeOpacity="0.95"
+      />
+    </svg>
+  );
+}
 
 export function TechStackSection() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -61,7 +170,12 @@ export function TechStackSection() {
         tl.fromTo(
           tracePath,
           { drawSVG: '0% 0%' },
-          { drawSVG: '0% 100%', duration: 0.9, ease: EASE.inOut },
+          {
+            drawSVG: '0% 100%',
+            duration: 0.9,
+            ease: EASE.inOut,
+            clearProps: 'strokeDasharray,strokeDashoffset',
+          },
           '-=0.75'
         );
       }
@@ -166,14 +280,14 @@ export function TechStackSection() {
             <div data-reveal className="mb-3 flex items-center gap-2.5">
               <span className="h-2 w-2 rounded-full bg-[#3C554E] ring-1 ring-[#0C2B22]/20" />
               <span className="font-mono-label text-xs uppercase tracking-[0.22em] text-[#0C2B22]/65">
-                05 / Technologies &amp; Tools
+                05 / Stack &amp; Infrastructure
               </span>
             </div>
             <h2
               ref={titleRef}
               className="font-display text-[clamp(1.9rem,4vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.03em]"
             >
-              Tools I work with
+              Production stack
             </h2>
           </div>
         </div>
@@ -188,24 +302,27 @@ export function TechStackSection() {
                 data-tech-card
                 data-tech-col-idx={idx}
                 data-tilt="3.5"
-                className="group/card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#0C2B22]/12 bg-[#F9F7F2] p-6 shadow-sm transition-[border-color,box-shadow] duration-300 hover:border-[#0C2B22]/30 hover:shadow-xl hover:shadow-[#0C2B22]/[0.06] sm:p-7"
+                className="group/card relative flex flex-col justify-between px-6 pb-6 pt-[54px] drop-shadow-[0_4px_14px_rgba(12,43,34,0.05)] transition-[filter] duration-300 hover:drop-shadow-[0_18px_32px_rgba(12,43,34,0.09)] sm:px-7 sm:pb-7 sm:pt-[58px]"
               >
-                {/* DrawSVG architectural top circuit trace */}
-                <svg
-                  className="pointer-events-none absolute inset-x-0 top-0 h-3 w-full"
-                  viewBox="0 0 500 12"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    data-tech-trace
-                    d="M 0 1 L 340 1 L 352 7 L 500 7"
-                    fill="none"
-                    stroke="#3C554E"
-                    strokeWidth="2.5"
-                    strokeOpacity="0.95"
-                  />
-                </svg>
+                {/* Die-cut file folder silhouette + DrawSVG top tab accent */}
+                <FolderCardShell />
+
+                {/* File Tab Label */}
+                <div className="pointer-events-none absolute left-6 top-0 z-10 flex h-[34px] items-center gap-2 sm:left-7">
+                  <span
+                    data-tech-idx
+                    className="rounded-full bg-[#0C2B22] px-2 py-0.5 font-mono-label text-[10px] font-semibold tracking-widest text-[#F9F7F2]"
+                  >
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span className="h-1 w-1 rounded-full bg-[#0C2B22]/25" />
+                  <span
+                    data-tech-count
+                    className="font-mono-label inline-block text-[10px] uppercase tracking-[0.18em] text-[#0C2B22]/65"
+                  >
+                    {group.items.length} MODULES
+                  </span>
+                </div>
 
                 {/* Card Top Header */}
                 <div className="relative z-10 flex items-start justify-between gap-4">
@@ -218,22 +335,7 @@ export function TechStackSection() {
                     </div>
 
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          data-tech-idx
-                          className="rounded-full bg-[#0C2B22] px-2 py-0.5 font-mono-label text-[10px] font-semibold tracking-widest text-[#F9F7F2]"
-                        >
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span className="h-1 w-1 rounded-full bg-[#0C2B22]/25" />
-                        <span
-                          data-tech-count
-                          className="font-mono-label inline-block text-[10px] uppercase tracking-[0.18em] text-[#0C2B22]/60"
-                        >
-                          {group.items.length} MODULES
-                        </span>
-                      </div>
-                      <h3 className="mt-1 font-display text-xl font-bold tracking-tight text-[#0C2B22] sm:text-2xl">
+                      <h3 className="font-display text-xl font-bold leading-snug tracking-tight text-[#0C2B22] sm:text-2xl">
                         {group.category}
                       </h3>
                       <p className="mt-1 text-xs leading-relaxed text-[#0C2B22]/65 sm:text-sm">

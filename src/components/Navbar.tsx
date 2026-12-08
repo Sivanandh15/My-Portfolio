@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { useLenisScroll } from '../hooks/useLenisScroll';
+import { triggerCtaTextFeedback } from '../utils/ctaTextFeedback';
 import {
   gsap,
   ScrollTrigger,
@@ -15,10 +16,10 @@ interface NavbarProps {
 
 // `sections` are the page sections during which a link reads as active
 const NAV_ITEMS = [
-  { label: 'About', hint: 'Overview', href: '#about', sections: ['about', 'services'] },
-  { label: 'Work', hint: 'Case studies', href: '#work', sections: ['work'] },
-  { label: 'Automation', hint: 'My approach', href: '#automation', sections: ['automation', 'tools'] },
-  { label: 'Contact', hint: 'Get in touch', href: '#contact', sections: ['contact'] },
+  { label: 'About', hint: 'Architecture', href: '#about', sections: ['about', 'services'] },
+  { label: 'Work', hint: 'Blueprints', href: '#work', sections: ['work'] },
+  { label: 'Automation', hint: 'Methodology', href: '#automation', sections: ['automation', 'tools'] },
+  { label: 'Contact', hint: 'Start a build', href: '#contact', sections: ['contact'] },
 ];
 
 export function Navbar({ onNavigate }: NavbarProps) {
@@ -515,15 +516,22 @@ export function Navbar({ onNavigate }: NavbarProps) {
                   onDarkHero ? 'text-[#F9F7F2]/70' : 'text-[#0C2B22]/65'
                 }`}
               >
-                Workflow &amp; automation systems
+                Autonomous AI &amp; systems engineering
               </span>
               <button
                 type="button"
                 tabIndex={mobileOpen ? 0 : -1}
+                onPointerUp={(e) =>
+                  triggerCtaTextFeedback(e, {
+                    activeLabel: 'Opening',
+                    doneLabel: 'Ready!',
+                    restLabel: "Let's talk",
+                  })
+                }
                 onClick={() => handleLinkClick('#contact')}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 ${focusRingClass} ${onDarkHero ? 'bg-[#F9F7F2] text-[#0C2B22]' : 'bg-[#3C554E] text-[#F9F7F2]'}`}
               >
-                <span>Let&apos;s talk</span>
+                <span data-cta-text>Let&apos;s talk</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </button>
             </div>
